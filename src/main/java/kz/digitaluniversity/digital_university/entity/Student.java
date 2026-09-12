@@ -1,9 +1,15 @@
 package kz.digitaluniversity.digital_university.entity;
 
 import jakarta.persistence.*;
+import lombok.*;
 
 import java.util.List;
 
+@Getter
+@Setter
+@AllArgsConstructor
+@NoArgsConstructor
+@Builder
 @Entity
 @Table(name = "students")
 public class Student {
