@@ -1,9 +1,15 @@
 package kz.digitaluniversity.digital_university.entity;
 
 import jakarta.persistence.*;
+import lombok.*;
 
-@Table(name = "enrollments")
+@Getter
+@Setter
+@AllArgsConstructor
+@NoArgsConstructor
+@Builder
 @Entity
+@Table(name = "enrollments")
 public class Enrollment {
 
     @Id
@@ -12,9 +18,9 @@ public class Enrollment {
 
     @ManyToOne
     @JoinColumn(name = "student_id", nullable = false)
-    Student student;
+    private Student student;
 
     @ManyToOne
     @JoinColumn(name = "course_id", nullable = false)
-    Course course;
+    private Course course;
 }
