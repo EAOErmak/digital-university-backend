@@ -1,6 +1,8 @@
-package kz.digitaluniversity.digital_university.entity;
+package kz.digitaluniversity.digital_university.enrollment.entity;
 
 import jakarta.persistence.*;
+import kz.digitaluniversity.digital_university.course.entity.Course;
+import kz.digitaluniversity.digital_university.user.entity.Student;
 import lombok.*;
 
 @Getter

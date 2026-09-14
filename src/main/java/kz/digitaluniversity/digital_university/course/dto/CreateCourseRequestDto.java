@@ -1,4 +1,4 @@
-package kz.digitaluniversity.digital_university.dto;
+package kz.digitaluniversity.digital_university.course.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;

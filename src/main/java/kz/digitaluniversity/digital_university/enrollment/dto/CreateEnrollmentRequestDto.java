@@ -1,4 +1,4 @@
-package kz.digitaluniversity.digital_university.dto;
+package kz.digitaluniversity.digital_university.enrollment.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -9,7 +9,7 @@ import lombok.Setter;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class CreateStudentRequestDto {
-    private String name;
-    private String description;
+public class CreateEnrollmentRequestDto {
+    private Long student_id;
+    private Long course_id;
 }

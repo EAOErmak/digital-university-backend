@@ -1,8 +1,8 @@
-package kz.digitaluniversity.digital_university.controller;
+package kz.digitaluniversity.digital_university.course.controller;
 
-import kz.digitaluniversity.digital_university.dto.CreateCourseRequestDto;
-import kz.digitaluniversity.digital_university.entity.Course;
-import kz.digitaluniversity.digital_university.service.course.CourseService;
+import kz.digitaluniversity.digital_university.course.dto.CreateCourseRequestDto;
+import kz.digitaluniversity.digital_university.course.entity.Course;
+import kz.digitaluniversity.digital_university.course.service.CourseService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
