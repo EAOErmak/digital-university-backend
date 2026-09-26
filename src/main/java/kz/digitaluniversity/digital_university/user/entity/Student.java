@@ -1,6 +1,7 @@
-package kz.digitaluniversity.digital_university.entity;
+package kz.digitaluniversity.digital_university.user.entity;
 
 import jakarta.persistence.*;
+import kz.digitaluniversity.digital_university.enrollment.entity.Enrollment;
 import lombok.*;
 
 import java.util.List;
