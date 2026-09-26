@@ -1,12 +1,11 @@
-package kz.digitaluniversity.digital_university.service.enrollment;
+package kz.digitaluniversity.digital_university.enrollment.service;
 
-import kz.digitaluniversity.digital_university.controller.CourseController;
-import kz.digitaluniversity.digital_university.entity.Course;
-import kz.digitaluniversity.digital_university.entity.Enrollment;
-import kz.digitaluniversity.digital_university.entity.Student;
-import kz.digitaluniversity.digital_university.repository.CourseRepository;
-import kz.digitaluniversity.digital_university.repository.EnrollmentRepository;
-import kz.digitaluniversity.digital_university.repository.StudentRepository;
+import kz.digitaluniversity.digital_university.course.entity.Course;
+import kz.digitaluniversity.digital_university.enrollment.entity.Enrollment;
+import kz.digitaluniversity.digital_university.user.entity.Student;
+import kz.digitaluniversity.digital_university.course.repository.CourseRepository;
+import kz.digitaluniversity.digital_university.enrollment.repository.EnrollmentRepository;
+import kz.digitaluniversity.digital_university.user.repository.StudentRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 

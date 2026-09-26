@@ -1,8 +1,8 @@
-package kz.digitaluniversity.digital_university.controller;
+package kz.digitaluniversity.digital_university.user.controller;
 
-import kz.digitaluniversity.digital_university.dto.CreateStudentRequestDto;
-import kz.digitaluniversity.digital_university.entity.Student;
-import kz.digitaluniversity.digital_university.service.student.StudentService;
+import kz.digitaluniversity.digital_university.user.dto.CreateStudentRequestDto;
+import kz.digitaluniversity.digital_university.user.entity.Student;
+import kz.digitaluniversity.digital_university.user.service.StudentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
@@ -18,7 +18,7 @@ public class StudentController {
 
     @PostMapping
     public Student createStudent(@RequestBody CreateStudentRequestDto request){
-        return studentService.createStudent(request.getName(), request.getDescription());
+        return studentService.createStudent(request.getName(), request.getEmail());
     }
     @GetMapping("/{id}")
     public Student getStudent(@PathVariable Long id){

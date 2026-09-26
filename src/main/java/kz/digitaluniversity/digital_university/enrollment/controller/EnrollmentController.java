@@ -1,8 +1,8 @@
-package kz.digitaluniversity.digital_university.controller;
+package kz.digitaluniversity.digital_university.enrollment.controller;
 
-import kz.digitaluniversity.digital_university.dto.CreateEnrollmentRequestDto;
-import kz.digitaluniversity.digital_university.entity.Enrollment;
-import kz.digitaluniversity.digital_university.service.enrollment.EnrollmentService;
+import kz.digitaluniversity.digital_university.enrollment.dto.CreateEnrollmentRequestDto;
+import kz.digitaluniversity.digital_university.enrollment.entity.Enrollment;
+import kz.digitaluniversity.digital_university.enrollment.service.EnrollmentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;

@@ -1,6 +1,6 @@
-package kz.digitaluniversity.digital_university.repository;
+package kz.digitaluniversity.digital_university.enrollment.repository;
 
-import kz.digitaluniversity.digital_university.entity.Enrollment;
+import kz.digitaluniversity.digital_university.enrollment.entity.Enrollment;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 

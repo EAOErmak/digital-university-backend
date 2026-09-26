@@ -1,7 +1,7 @@
-package kz.digitaluniversity.digital_university.service.course;
+package kz.digitaluniversity.digital_university.course.service;
 
-import kz.digitaluniversity.digital_university.entity.Course;
-import kz.digitaluniversity.digital_university.repository.CourseRepository;
+import kz.digitaluniversity.digital_university.course.entity.Course;
+import kz.digitaluniversity.digital_university.course.repository.CourseRepository;
 import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;
 
