@@ -1,5 +1,6 @@
 package kz.digitaluniversity.digital_university.course.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import kz.digitaluniversity.digital_university.enrollment.entity.Enrollment;
 import lombok.*;
@@ -25,6 +26,7 @@ public class Course {
     @Column(nullable = false)
     private String description;
 
+    @JsonIgnore
     @OneToMany(mappedBy = "course")
     private List<Enrollment> enrollments;
 }
