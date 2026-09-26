@@ -2,7 +2,7 @@ package kz.digitaluniversity.digital_university.enrollment.entity;
 
 import jakarta.persistence.*;
 import kz.digitaluniversity.digital_university.course.entity.Course;
-import kz.digitaluniversity.digital_university.user.entity.Student;
+import kz.digitaluniversity.digital_university.user.entity.User;
 import lombok.*;
 
 @Getter
@@ -20,7 +20,7 @@ public class Enrollment {
 
     @ManyToOne
     @JoinColumn(name = "student_id", nullable = false)
-    private Student student;
+    private User student;
 
     @ManyToOne
     @JoinColumn(name = "course_id", nullable = false)
