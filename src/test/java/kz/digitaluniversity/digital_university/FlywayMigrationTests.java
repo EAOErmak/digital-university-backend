@@ -7,7 +7,7 @@ import kz.digitaluniversity.digital_university.enrollment.entity.Enrollment;
 import kz.digitaluniversity.digital_university.enrollment.repository.EnrollmentRepository;
 import kz.digitaluniversity.digital_university.user.entity.User;
 import kz.digitaluniversity.digital_university.user.repository.UserRepository;
-import kz.digitaluniversity.digital_university.user.repository.UserRepository;
+import kz.digitaluniversity.digital_university.user.entity.UserType;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,6 +54,7 @@ class FlywayMigrationTests {
         User user = users.save(User.builder()
                 .name("Migration test user")
                 .email(UUID.randomUUID() + "@example.test")
+                .userType(UserType.STUDENT)
                 .build());
         Course course = null;
         try {
@@ -62,6 +63,7 @@ class FlywayMigrationTests {
                     .description("Created through JDBC")
                     .build());
             assertEquals(user.getEmail(), users.findById(user.getId()).orElseThrow().getEmail());
+            assertEquals(UserType.STUDENT, users.findById(user.getId()).orElseThrow().getUserType());
             assertEquals(course.getDescription(), courses.findById(course.getId()).orElseThrow().getDescription());
 
             Enrollment enrollment = enrollments.save(Enrollment.builder()

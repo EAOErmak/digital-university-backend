@@ -6,9 +6,9 @@ We build Digital University, a flexible IT education platform combining online l
 
 The platform is designed for studying theory, completing assignments, and collaborating on projects online. Exams, project defenses, and activities requiring physical presence take place in person.
 
-The current scope is Lab 1: defining the status transition rules for a course enrollment.
+The current application uses JDBC for users and courses, JPA for enrollments, and Flyway for migrations. JDBC enrollment persistence for Lab 3 is still pending.
 
-Technologies: Java 21, Maven, and Spring Boot (approved by the instructor). No database is used at this stage.
+Technologies: Java 21, Gradle, Spring Boot, and PostgreSQL. The assignment's Maven verification command is not currently supported by this Gradle project.
 
 ## Core item
 
@@ -16,17 +16,20 @@ The core item is `Enrollment`: one student's registration for a specific course 
 
 The three main Java types are:
 
-- `EnrollmentId` — the enrollment identifier. A `null`, empty, or whitespace-only value is invalid and must cause an exception.
 - `EnrollmentStatus` — the enumeration of enrollment statuses.
 - `EnrollmentPolicy` — the rules governing status transitions.
+- `EnrollmentRule` — the configured checks used by the enrollment service.
+
+Lab 3 also requires an `EnrollmentId` that rejects null and blank values; this domain type and its validation tests are still pending.
 
 The statuses are:
 
 - `ENROLLED` — the student is registered for the course.
 - `STUDYING` — the student has started learning.
 - `COMPLETED` — the student has successfully completed the course.
+- `FAILED` — the student has failed the course; this is a terminal status.
 
-`EnrollmentPolicy.move(from, to)` returns the target status for an allowed transition and throws `IllegalStateException` for a forbidden transition. Only the two transitions marked as allowed below are permitted; all other transitions are forbidden.
+`EnrollmentPolicy.move(from, to)` returns the target status for an allowed transition and throws `IllegalStateException` for a forbidden transition. Allowed transitions are `ENROLLED` → `STUDYING` and `STUDYING` → `COMPLETED` or `FAILED`. No transition out of `COMPLETED` or `FAILED` is allowed. The four rows below are the required Lab 3 examples; a separate test covers the additional `FAILED` outcome.
 
 At this stage, the method validates only the order of statuses. Checking grades, assignment completion, and in-person assessment results is planned for future development.
 
@@ -39,7 +42,7 @@ At this stage, the method validates only the order of statuses. Checking grades,
 | `ENROLLED` | `COMPLETED` | No | Throws `IllegalStateException`: the learning stage cannot be skipped. |
 | `COMPLETED` | `STUDYING` | No | Throws `IllegalStateException`: a completed enrollment preserves the learning result; retaking the course requires a new enrollment. |
 
-These four transitions must be covered by parameterized tests in `EnrollmentPolicyTest` using `@CsvSource`. Separate tests must verify that invalid `EnrollmentId` values are rejected.
+These four transitions are covered by parameterized tests in `EnrollmentPolicyTest` using `@CsvSource`. `EnrollmentServiceTest` mocks the outbound `EnrollmentRepository`, verifies saving an allowed transition, and verifies that a forbidden transition neither changes nor saves the enrollment. These unit tests use no real database or HTTP endpoint.
 
 Check the Java version:
 
@@ -47,10 +50,10 @@ Check the Java version:
 java -version
 ```
 
-Java 21 is required. Run the tests from the Maven project root:
+Java 21 is required. Configure the dedicated PostgreSQL test database as described below, then run tests from the project root:
 
 ```bash
-mvn -q test
+.\gradlew.bat test
 ```
 
 The implementation is ready when all tests pass and the command exits with code `0`. This README defines the requirements; it does not certify that the tests have been run or passed.
@@ -62,18 +65,17 @@ The implementation is ready when all tests pass and the command exits with code 
 
 The project uses one Git repository throughout the semester. The lab submission requires the implementation, this README, passing tests, and a commit with a meaningful message.
 
-## Database migrations (Flyway branch)
+## Database migrations
 
-This branch adds Flyway to the existing PostgreSQL application. Flyway is explicitly
-forbidden by the Lab 3 assignment, so this branch is separate from the Lab 3 submission.
+The application uses Flyway for PostgreSQL migrations. Flyway is explicitly
+forbidden by the Lab 3 assignment, so this setup does not satisfy that restriction.
 The project currently builds with Gradle; use the wrapper commands below.
 
-`src/main/resources/db/migration/V1__create_university_tables.sql` creates `students`,
+`src/main/resources/db/migration/V1__create_university_tables.sql` creates `users`,
 `courses`, and `enrollments` in an empty database. The schema matches the current entity
 and JDBC mappings: generated `BIGINT` identifiers, required fields, enrollment foreign
 keys, and a status check for `ENROLLED`, `STUDYING`, `COMPLETED`, and `FAILED`.
-`FAILED` is already present in the current Java enum; the Lab 1 status table above
-describes the original three-status scope.
+The user type check permits `STUDENT` and `TEACHER`.
 
 Set the existing local `.env` values `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` to an
 empty PostgreSQL database, then start the application from the project root:
@@ -114,5 +116,22 @@ $env:TEST_DB_PASSWORD = 'your-local-test-password'
 The default test connection is the URL above with local `postgres` / `postgres`
 credentials. Always point `TEST_DB_URL` at a dedicated test database. The tests check
 application startup with Hibernate validation, migration history, a second migrate
-being a no-op, JDBC student/course persistence, JPA enrollment persistence, and
+being a no-op, JDBC user/course persistence, round-trip persistence of both user types,
+JPA enrollment persistence, and
 database rejection of unknown statuses and missing student/course references.
+
+## Creating users
+
+`POST /user` requires an explicit `userType` (`STUDENT` or `TEACHER`), a nonblank name,
+and a nonblank email. Missing required values or an unknown user type return HTTP 400.
+For example:
+
+```json
+{
+  "name": "Dana",
+  "email": "dana@example.test",
+  "userType": "STUDENT"
+}
+```
+
+The role is stored in `users.user_type` and returned by both user read methods.
