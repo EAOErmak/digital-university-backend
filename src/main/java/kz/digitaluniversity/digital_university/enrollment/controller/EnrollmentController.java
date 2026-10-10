@@ -24,12 +24,12 @@ public class EnrollmentController {
     }
 
     @GetMapping("/user/{userId}")
-    public List<Enrollment> getEnrollmentsByUserId(@PathVariable Long user_id){
+    public List<Enrollment> getEnrollmentsByUserId(@PathVariable("userId") Long user_id){
         return enrollmentService.getEnrollmentsByUser(user_id);
     }
 
     @GetMapping("/course/{courseId}")
-    public List<Enrollment> getEnrollmentsByCoursetId(@PathVariable Long course_id){
+    public List<Enrollment> getEnrollmentsByCourseId(@PathVariable("courseId") Long course_id){
         return enrollmentService.getEnrollmentsByCourse(course_id);
     }
 

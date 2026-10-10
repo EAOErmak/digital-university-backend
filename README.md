@@ -6,7 +6,7 @@ We build Digital University, a flexible IT education platform combining online l
 
 The platform is designed for studying theory, completing assignments, and collaborating on projects online. Exams, project defenses, and activities requiring physical presence take place in person.
 
-The current application uses JDBC for users and courses, JPA for enrollments, and Flyway for migrations. JDBC enrollment persistence for Lab 3 is still pending.
+The current application uses JDBC for users, courses, and enrollments, and Flyway for migrations. JPA entity annotations and Hibernate schema validation are still present. This does not yet satisfy all Lab 3 restrictions and requirements.
 
 Technologies: Java 21, Gradle, Spring Boot, and PostgreSQL. The assignment's Maven verification command is not currently supported by this Gradle project.
 
@@ -117,8 +117,8 @@ The default test connection is the URL above with local `postgres` / `postgres`
 credentials. Always point `TEST_DB_URL` at a dedicated test database. The tests check
 application startup with Hibernate validation, migration history, a second migrate
 being a no-op, JDBC user/course persistence, round-trip persistence of both user types,
-JPA enrollment persistence, and
-database rejection of unknown statuses and missing student/course references.
+JDBC enrollment persistence, and
+database rejection of unknown statuses and missing user/course references.
 
 ## Creating users
 
@@ -135,3 +135,15 @@ For example:
 ```
 
 The role is stored in `users.user_type` and returned by both user read methods.
+
+## Enrollment JDBC repository
+
+`EnrollmentRepository` uses `JdbcTemplate` with SQL parameters. `save()` inserts a
+new enrollment when its id is null, and updates an existing row when an id is present.
+Changing status therefore preserves the enrollment id and does not create another row.
+An update of a missing enrollment throws an exception.
+
+`findById()`, `findAll()`, `findAllByUserId()`, and `findAllByCourseId()` read the user,
+course, and status through a single joined query. Unknown status or user type text is
+rejected by the enum mappers. Status changes retain the service's transaction boundary
+and domain transition checks.
