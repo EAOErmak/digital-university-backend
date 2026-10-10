@@ -61,9 +61,9 @@ public class EnrollmentService {
                         "Enrollment not found: " + enrollmentId
                 ));
 
-        Long studentId = enrollment.getStudent() == null
+        Long userId = enrollment.getUser() == null
                 ? null
-                : enrollment.getStudent().getId();
+                : enrollment.getUser().getId();
 
         Long courseId = enrollment.getCourse() == null
                 ? null
@@ -72,7 +72,7 @@ public class EnrollmentService {
         rules.check(
                 enrollment.getStatus(),
                 targetStatus,
-                studentId,
+                userId,
                 courseId
         );
 

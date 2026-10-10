@@ -5,7 +5,7 @@ public interface EnrollmentRule {
     void check(
             EnrollmentStatus from,
             EnrollmentStatus to,
-            Long studentId,
+            Long userId,
             Long courseId
     );
 }
