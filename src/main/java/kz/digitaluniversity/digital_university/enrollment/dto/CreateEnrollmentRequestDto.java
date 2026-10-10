@@ -10,6 +10,6 @@ import lombok.Setter;
 @NoArgsConstructor
 @AllArgsConstructor
 public class CreateEnrollmentRequestDto {
-    private Long student_id;
+    private Long user_id;
     private Long course_id;
 }

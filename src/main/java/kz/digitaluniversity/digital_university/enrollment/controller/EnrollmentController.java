@@ -20,12 +20,12 @@ public class EnrollmentController {
 
     @PostMapping
     public Enrollment createEnrollment(@RequestBody CreateEnrollmentRequestDto request){
-        return enrollmentService.createEnrollment(request.getStudent_id(), request.getCourse_id());
+        return enrollmentService.createEnrollment(request.getUser_id(), request.getCourse_id());
     }
 
-    @GetMapping("/student/{studentId}")
-    public List<Enrollment> getEnrollmentsByStudentId(@PathVariable Long student_id){
-        return enrollmentService.getEnrollmentsByStudent(student_id);
+    @GetMapping("/user/{userId}")
+    public List<Enrollment> getEnrollmentsByUserId(@PathVariable Long user_id){
+        return enrollmentService.getEnrollmentsByUser(user_id);
     }
 
     @GetMapping("/course/{courseId}")
