@@ -1,8 +1,6 @@
 package kz.digitaluniversity.digital_university.user.entity;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
-import kz.digitaluniversity.digital_university.enrollment.entity.Enrollment;
 import lombok.*;
 
 import java.util.List;
@@ -13,8 +11,8 @@ import java.util.List;
 @NoArgsConstructor
 @Builder
 @Entity
-@Table(name = "students")
-public class Student {
+@Table(name = "users")
+public class User {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -26,7 +24,7 @@ public class Student {
     @Column(nullable = false)
     private String name;
 
-    @JsonIgnore
-    @OneToMany(mappedBy = "student")
-    private List<Enrollment> enrollments;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private UserType userType;
 }
