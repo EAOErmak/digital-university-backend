@@ -8,6 +8,6 @@ import java.util.List;
 
 @Repository
 public interface EnrollmentRepository extends JpaRepository<Enrollment, Long> {
-    List<Enrollment> findAllByStudentId(Long studentId);
+    List<Enrollment> findAllByUserId(Long userId);
     List<Enrollment> findAllByCourseId(Long courseId);
 }

@@ -4,10 +4,11 @@ import kz.digitaluniversity.digital_university.course.entity.Course;
 import kz.digitaluniversity.digital_university.enrollment.domain.EnrollmentRule;
 import kz.digitaluniversity.digital_university.enrollment.domain.EnrollmentStatus;
 import kz.digitaluniversity.digital_university.enrollment.entity.Enrollment;
-import kz.digitaluniversity.digital_university.user.entity.Student;
+import kz.digitaluniversity.digital_university.user.entity.User;
 import kz.digitaluniversity.digital_university.course.repository.CourseRepository;
 import kz.digitaluniversity.digital_university.enrollment.repository.EnrollmentRepository;
-import kz.digitaluniversity.digital_university.user.repository.StudentRepository;
+import kz.digitaluniversity.digital_university.user.repository.UserRepository;
+import kz.digitaluniversity.digital_university.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,18 +19,18 @@ import java.util.List;
 @Service
 public class EnrollmentService {
     private final EnrollmentRepository enrollmentRepository;
-    private final StudentRepository studentRepository;
+    private final UserRepository userRepository;
     private final CourseRepository courseRepository;
     private final EnrollmentRule rules;
 
-    public Enrollment createEnrollment(Long student_id, Long course_id){
-        Student student = studentRepository.findById(student_id)
-                .orElseThrow(() -> new IllegalArgumentException("Student not found"));
+    public Enrollment createEnrollment(Long user_id, Long course_id){
+        User user = userRepository.findById(user_id)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
         Course course = courseRepository.findById(course_id)
-                .orElseThrow(() -> new IllegalArgumentException("Student not found"));
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
         Enrollment enrollment = Enrollment.builder()
-                .student(student)
+                .user(user)
                 .course(course)
                 .build();
 
@@ -37,15 +38,15 @@ public class EnrollmentService {
 
         return enrollment;
     }
-    public List<Enrollment> getEnrollmentsByStudent(Long student_id){
-        Student student = studentRepository.findById(student_id)
-                .orElseThrow(() -> new IllegalArgumentException("Student not found"));
+    public List<Enrollment> getEnrollmentsByUser(Long user_id){
+        User user = userRepository.findById(user_id)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
-        return  enrollmentRepository.findAllByStudentId(student_id);
+        return  enrollmentRepository.findAllByUserId(user_id);
     }
     public List<Enrollment> getEnrollmentsByCourse(Long course_id){
-        Student student = studentRepository.findById(course_id)
-                .orElseThrow(() -> new IllegalArgumentException("Student not found"));
+        User user = userRepository.findById(course_id)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
         return  enrollmentRepository.findAllByCourseId(course_id);
     }
@@ -60,9 +61,9 @@ public class EnrollmentService {
                         "Enrollment not found: " + enrollmentId
                 ));
 
-        Long studentId = enrollment.getStudent() == null
+        Long userId = enrollment.getUser() == null
                 ? null
-                : enrollment.getStudent().getId();
+                : enrollment.getUser().getId();
 
         Long courseId = enrollment.getCourse() == null
                 ? null
@@ -71,7 +72,7 @@ public class EnrollmentService {
         rules.check(
                 enrollment.getStatus(),
                 targetStatus,
-                studentId,
+                userId,
                 courseId
         );
 

@@ -6,12 +6,12 @@ public class EnrollmentStopRule implements EnrollmentRule {
     public void check(
             EnrollmentStatus from,
             EnrollmentStatus to,
-            Long studentId,
+            Long userId,
             Long courseId
     ) {
-        if (studentId == null || courseId == null) {
+        if (userId == null || courseId == null) {
             throw new IllegalStateException(
-                    "Enrollment must reference a student and a course"
+                    "Enrollment must reference a user and a course"
             );
         }
     }

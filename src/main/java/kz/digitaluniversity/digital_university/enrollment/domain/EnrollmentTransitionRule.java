@@ -8,7 +8,7 @@ public class EnrollmentTransitionRule implements EnrollmentRule {
     public void check(
             EnrollmentStatus from,
             EnrollmentStatus to,
-            Long studentId,
+            Long userId,
             Long courseId
     ) {
         Objects.requireNonNull(from, "Current status is required");

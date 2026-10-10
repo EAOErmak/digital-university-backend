@@ -9,7 +9,7 @@ import lombok.Setter;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class CreateStudentRequestDto {
+public class CreateUserRequestDto {
     private String name;
     private String email;
 }

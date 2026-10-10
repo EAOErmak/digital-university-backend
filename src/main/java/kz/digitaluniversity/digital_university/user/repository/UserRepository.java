@@ -1,6 +1,6 @@
 package kz.digitaluniversity.digital_university.user.repository;
 
-import kz.digitaluniversity.digital_university.user.entity.Student;
+import kz.digitaluniversity.digital_university.user.entity.User;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
@@ -9,38 +9,38 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public class StudentRepository {
+public class UserRepository {
     private final JdbcTemplate jdbc;
 
-    public StudentRepository(JdbcTemplate jdbc) {
+    public UserRepository(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
 
-    private static final RowMapper<Student> MAPPER = (rs, i) -> Student.builder()
+    private static final RowMapper<User> MAPPER = (rs, i) -> User.builder()
             .id(rs.getLong("id"))
             .name(rs.getString("name"))
             .email(rs.getString("email"))
             .build();
 
-    public Student save(Student student) {
+    public User save(User user) {
         Long id = jdbc.queryForObject(
-                "INSERT INTO students (name, email) VALUES (?, ?) RETURNING id",
+                "INSERT INTO users (name, email) VALUES (?, ?) RETURNING id",
                 Long.class,
-                student.getName(), student.getEmail());
-        student.setId(id);
-        return student;
+                user.getName(), user.getEmail());
+        user.setId(id);
+        return user;
     }
 
 
-    public Optional<Student> findById(Long id) {
+    public Optional<User> findById(Long id) {
         return jdbc.query(
-                "SELECT id, name, email FROM students WHERE id = ?",
+                "SELECT id, name, email FROM users WHERE id = ?",
                 MAPPER, id).stream().findFirst();
     }
 
-    public List<Student> findAll() {
+    public List<User> findAll() {
         return jdbc.query(
-                "SELECT id, name, email FROM students ORDER BY id",
+                "SELECT id, name, email FROM users ORDER BY id",
                 MAPPER);
     }
 }
