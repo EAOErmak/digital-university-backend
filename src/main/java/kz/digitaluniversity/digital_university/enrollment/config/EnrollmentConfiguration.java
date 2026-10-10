@@ -14,9 +14,9 @@ public class EnrollmentConfiguration {
         EnrollmentRule transitions = new EnrollmentTransitionRule();
         EnrollmentRule stop = new EnrollmentStopRule();
 
-        return (from, to, studentId, courseId) -> {
-            transitions.check(from, to, studentId, courseId);
-            stop.check(from, to, studentId, courseId);
+        return (from, to, userId, courseId) -> {
+            transitions.check(from, to, userId, courseId);
+            stop.check(from, to, userId, courseId);
         };
     }
 }
