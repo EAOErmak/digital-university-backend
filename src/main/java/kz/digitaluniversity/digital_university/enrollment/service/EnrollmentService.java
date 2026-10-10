@@ -8,7 +8,6 @@ import kz.digitaluniversity.digital_university.user.entity.User;
 import kz.digitaluniversity.digital_university.course.repository.CourseRepository;
 import kz.digitaluniversity.digital_university.enrollment.repository.EnrollmentRepository;
 import kz.digitaluniversity.digital_university.user.repository.UserRepository;
-import kz.digitaluniversity.digital_university.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,7 +26,7 @@ public class EnrollmentService {
         User user = userRepository.findById(user_id)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
         Course course = courseRepository.findById(course_id)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+                .orElseThrow(() -> new IllegalArgumentException("Course not found"));
 
         Enrollment enrollment = Enrollment.builder()
                 .user(user)
@@ -45,8 +44,8 @@ public class EnrollmentService {
         return  enrollmentRepository.findAllByUserId(user_id);
     }
     public List<Enrollment> getEnrollmentsByCourse(Long course_id){
-        User user = userRepository.findById(course_id)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        courseRepository.findById(course_id)
+                .orElseThrow(() -> new IllegalArgumentException("Course not found"));
 
         return  enrollmentRepository.findAllByCourseId(course_id);
     }
