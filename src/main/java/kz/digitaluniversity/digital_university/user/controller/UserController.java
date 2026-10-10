@@ -4,9 +4,11 @@ import kz.digitaluniversity.digital_university.user.dto.CreateUserRequestDto;
 import kz.digitaluniversity.digital_university.user.entity.User;
 import kz.digitaluniversity.digital_university.user.service.UserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/user")
@@ -16,7 +18,7 @@ public class UserController {
 
     @PostMapping
     public User createUser(@RequestBody CreateUserRequestDto request) {
-        return userService.createUser(request.getName(), request.getEmail());
+        return userService.createUser(request.getName(), request.getEmail(), request.getUserType());
     }
 
     @GetMapping("/{id}")
@@ -27,5 +29,11 @@ public class UserController {
     @GetMapping("/all")
     public List<User> getAllUsers() {
         return userService.getListUser();
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Map<String, String> invalidUser(IllegalArgumentException exception) {
+        return Map.of("error", exception.getMessage());
     }
 }
