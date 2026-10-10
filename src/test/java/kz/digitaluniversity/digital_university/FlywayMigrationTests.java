@@ -5,8 +5,9 @@ import kz.digitaluniversity.digital_university.course.repository.CourseRepositor
 import kz.digitaluniversity.digital_university.enrollment.domain.EnrollmentStatus;
 import kz.digitaluniversity.digital_university.enrollment.entity.Enrollment;
 import kz.digitaluniversity.digital_university.enrollment.repository.EnrollmentRepository;
-import kz.digitaluniversity.digital_university.user.entity.Student;
-import kz.digitaluniversity.digital_university.user.repository.StudentRepository;
+import kz.digitaluniversity.digital_university.user.entity.User;
+import kz.digitaluniversity.digital_university.user.repository.UserRepository;
+import kz.digitaluniversity.digital_university.user.repository.UserRepository;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,7 +32,7 @@ class FlywayMigrationTests {
     private JdbcTemplate jdbc;
 
     @Autowired
-    private StudentRepository students;
+    private UserRepository users;
 
     @Autowired
     private CourseRepository courses;
@@ -50,8 +51,8 @@ class FlywayMigrationTests {
 
     @Test
     void migratedTablesSupportRepositoriesAndEnforceConstraints() {
-        Student student = students.save(Student.builder()
-                .name("Migration test student")
+        User user = users.save(User.builder()
+                .name("Migration test user")
                 .email(UUID.randomUUID() + "@example.test")
                 .build());
         Course course = null;
@@ -60,11 +61,11 @@ class FlywayMigrationTests {
                     .name("Migration test course")
                     .description("Created through JDBC")
                     .build());
-            assertEquals(student.getEmail(), students.findById(student.getId()).orElseThrow().getEmail());
+            assertEquals(user.getEmail(), users.findById(user.getId()).orElseThrow().getEmail());
             assertEquals(course.getDescription(), courses.findById(course.getId()).orElseThrow().getDescription());
 
             Enrollment enrollment = enrollments.save(Enrollment.builder()
-                    .student(student)
+                    .user(user)
                     .course(course)
                     .build());
             assertEquals(EnrollmentStatus.ENROLLED,
@@ -72,23 +73,23 @@ class FlywayMigrationTests {
             assertEquals("ENROLLED", jdbc.queryForObject(
                     "SELECT status FROM enrollments WHERE id = ?", String.class, enrollment.getId()));
 
-            Long studentId = student.getId();
+            Long userId = user.getId();
             Long courseId = course.getId();
             assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
-                    "INSERT INTO enrollments (student_id, course_id, status) VALUES (?, ?, ?)",
-                    studentId, courseId, "UNKNOWN"));
+                    "INSERT INTO enrollments (user_id, course_id, status) VALUES (?, ?, ?)",
+                    userId, courseId, "UNKNOWN"));
             assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
-                    "INSERT INTO enrollments (student_id, course_id, status) VALUES (?, ?, ?)",
+                    "INSERT INTO enrollments (user_id, course_id, status) VALUES (?, ?, ?)",
                     -1L, courseId, "ENROLLED"));
             assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
-                    "INSERT INTO enrollments (student_id, course_id, status) VALUES (?, ?, ?)",
-                    studentId, -1L, "ENROLLED"));
+                    "INSERT INTO enrollments (user_id, course_id, status) VALUES (?, ?, ?)",
+                    userId, -1L, "ENROLLED"));
         } finally {
-            jdbc.update("DELETE FROM enrollments WHERE student_id = ?", student.getId());
+            jdbc.update("DELETE FROM enrollments WHERE user_id = ?", user.getId());
             if (course != null) {
                 jdbc.update("DELETE FROM courses WHERE id = ?", course.getId());
             }
-            jdbc.update("DELETE FROM students WHERE id = ?", student.getId());
+            jdbc.update("DELETE FROM users WHERE id = ?", user.getId());
         }
     }
 }
