@@ -1,6 +1,6 @@
 package kz.digitaluniversity.digital_university.user.service;
 
-import kz.digitaluniversity.digital_university.user.entity.User; // Импортируем User вместо Student
+import kz.digitaluniversity.digital_university.user.entity.User; // Импортируем User вместо User
 import kz.digitaluniversity.digital_university.user.repository.UserRepository; // Меняем репозиторий
 import org.springframework.stereotype.Service;
 import lombok.RequiredArgsConstructor;

@@ -19,14 +19,14 @@ public class EnrollmentService {
     private final UserRepository userRepository;
     private final CourseRepository courseRepository;
 
-    public Enrollment createEnrollment(Long student_id, Long course_id){
-        User student = userRepository.findById(student_id)
-                .orElseThrow(() -> new IllegalArgumentException("Student not found"));
+    public Enrollment createEnrollment(Long user_id, Long course_id){
+        User user = userRepository.findById(user_id)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
         Course course = courseRepository.findById(course_id)
-                .orElseThrow(() -> new IllegalArgumentException("Student not found"));
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
         Enrollment enrollment = Enrollment.builder()
-                .student(student)
+                .user(user)
                 .course(course)
                 .build();
 
@@ -34,15 +34,15 @@ public class EnrollmentService {
 
         return enrollment;
     }
-    public List<Enrollment> getEnrollmentsByStudent(Long student_id){
-        User student = userRepository.findById(student_id)
-                .orElseThrow(() -> new IllegalArgumentException("Student not found"));
+    public List<Enrollment> getEnrollmentsByUser(Long user_id){
+        User user = userRepository.findById(user_id)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
-        return  enrollmentRepository.findAllByStudentId(student_id);
+        return  enrollmentRepository.findAllByUserId(user_id);
     }
     public List<Enrollment> getEnrollmentsByCourse(Long course_id){
-        User student = userRepository.findById(course_id)
-                .orElseThrow(() -> new IllegalArgumentException("Student not found"));
+        User user = userRepository.findById(course_id)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
         return  enrollmentRepository.findAllByCourseId(course_id);
     }
