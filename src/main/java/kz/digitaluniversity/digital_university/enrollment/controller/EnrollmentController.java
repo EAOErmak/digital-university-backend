@@ -1,5 +1,6 @@
 package kz.digitaluniversity.digital_university.enrollment.controller;
 
+import kz.digitaluniversity.digital_university.enrollment.domain.EnrollmentStatus;
 import kz.digitaluniversity.digital_university.enrollment.dto.CreateEnrollmentRequestDto;
 import kz.digitaluniversity.digital_university.enrollment.entity.Enrollment;
 import kz.digitaluniversity.digital_university.enrollment.service.EnrollmentService;
@@ -30,5 +31,13 @@ public class EnrollmentController {
     @GetMapping("/course/{courseId}")
     public List<Enrollment> getEnrollmentsByCoursetId(@PathVariable Long course_id){
         return enrollmentService.getEnrollmentsByCourse(course_id);
+    }
+
+    @PatchMapping("/{enrollmentId}/status")
+    public Enrollment changeStatus(
+            @PathVariable("enrollmentId") Long enrollmentId,
+            @RequestParam("status") EnrollmentStatus status
+    ) {
+        return enrollmentService.changeStatus(enrollmentId, status);
     }
 }
