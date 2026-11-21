@@ -4,7 +4,6 @@ import jakarta.persistence.*;
 import kz.digitaluniversity.digital_university.course.entity.Course;
 import kz.digitaluniversity.digital_university.user.entity.User;
 import kz.digitaluniversity.digital_university.enrollment.domain.EnrollmentStatus;
-import kz.digitaluniversity.digital_university.user.entity.User;
 import lombok.*;
 
 @Getter

@@ -27,7 +27,7 @@ public class UserService {
 
         User user = User.builder()
                 .name(name)
-                .email(email)
+                .email(email.strip().toLowerCase(java.util.Locale.ROOT))
                 .userType(userType)
                 .build();
 

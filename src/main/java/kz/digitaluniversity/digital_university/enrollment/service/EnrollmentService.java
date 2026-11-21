@@ -33,9 +33,7 @@ public class EnrollmentService {
                 .course(course)
                 .build();
 
-        enrollmentRepository.save(enrollment);
-
-        return enrollment;
+        return enrollmentRepository.save(enrollment);
     }
     public List<Enrollment> getEnrollmentsByUser(Long user_id){
         User user = userRepository.findById(user_id)

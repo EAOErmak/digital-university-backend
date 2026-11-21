@@ -5,6 +5,7 @@ import kz.digitaluniversity.digital_university.enrollment.dto.CreateEnrollmentRe
 import kz.digitaluniversity.digital_university.enrollment.entity.Enrollment;
 import kz.digitaluniversity.digital_university.enrollment.service.EnrollmentService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 
@@ -18,11 +19,13 @@ public class EnrollmentController {
 
     private final EnrollmentService enrollmentService;
 
+    @PreAuthorize("hasRole('TEACHER')")
     @PostMapping
     public Enrollment createEnrollment(@RequestBody CreateEnrollmentRequestDto request){
         return enrollmentService.createEnrollment(request.getUser_id(), request.getCourse_id());
     }
 
+    @PreAuthorize("hasRole('TEACHER')")
     @GetMapping("/user/{userId}")
     public List<Enrollment> getEnrollmentsByUserId(@PathVariable("userId") Long user_id){
         return enrollmentService.getEnrollmentsByUser(user_id);

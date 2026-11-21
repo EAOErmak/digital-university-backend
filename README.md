@@ -6,7 +6,7 @@ We build Digital University, a flexible IT education platform combining online l
 
 The platform is designed for studying theory, completing assignments, and collaborating on projects online. Exams, project defenses, and activities requiring physical presence take place in person.
 
-The current application uses JDBC for users, courses, and enrollments, and Flyway for migrations. JPA entity annotations and Hibernate schema validation are still present. This does not yet satisfy all Lab 3 restrictions and requirements.
+The current application uses Spring Data JPA for users, courses, and enrollments, Hibernate for persistence and schema validation, and Flyway for migrations. This does not yet satisfy all Lab 3 restrictions and requirements.
 
 Technologies: Java 21, Gradle, Spring Boot, and PostgreSQL. The assignment's Maven verification command is not currently supported by this Gradle project.
 
@@ -73,7 +73,7 @@ The project currently builds with Gradle; use the wrapper commands below.
 
 `src/main/resources/db/migration/V1__create_university_tables.sql` creates `users`,
 `courses`, and `enrollments` in an empty database. The schema matches the current entity
-and JDBC mappings: generated `BIGINT` identifiers, required fields, enrollment foreign
+and JPA mappings: generated `BIGINT` identifiers, required fields, enrollment foreign
 keys, and a status check for `ENROLLED`, `STUDYING`, `COMPLETED`, and `FAILED`.
 The user type check permits `STUDENT` and `TEACHER`.
 
@@ -116,11 +116,14 @@ $env:TEST_DB_PASSWORD = 'your-local-test-password'
 The default test connection is the URL above with local `postgres` / `postgres`
 credentials. Always point `TEST_DB_URL` at a dedicated test database. The tests check
 application startup with Hibernate validation, migration history, a second migrate
-being a no-op, JDBC user/course persistence, round-trip persistence of both user types,
-JDBC enrollment persistence, and
+being a no-op, JPA user/course persistence, round-trip persistence of both user types,
+JPA enrollment persistence, and
 database rejection of unknown statuses and missing user/course references.
 
 ## Creating users
+
+`POST /user` is now restricted to `TEACHER` tokens. It creates a profile without login
+credentials; use `/auth/register` to create an account that can sign in.
 
 `POST /user` requires an explicit `userType` (`STUDENT` or `TEACHER`), a nonblank name,
 and a nonblank email. Missing required values or an unknown user type return HTTP 400.
@@ -136,14 +139,144 @@ For example:
 
 The role is stored in `users.user_type` and returned by both user read methods.
 
-## Enrollment JDBC repository
+## JPA repositories
 
-`EnrollmentRepository` uses `JdbcTemplate` with SQL parameters. `save()` inserts a
-new enrollment when its id is null, and updates an existing row when an id is present.
-Changing status therefore preserves the enrollment id and does not create another row.
-An update of a missing enrollment throws an exception.
+`UserRepository`, `CourseRepository`, and `EnrollmentRepository` extend Spring Data
+`JpaRepository` with `Long` identifiers. Hibernate persists new entities and merges
+detached entities on `save()`; use the returned entity when saving. Generated ids,
+string enum mappings, and the existing Flyway schema remain unchanged.
 
-`findById()`, `findAll()`, `findAllByUserId()`, and `findAllByCourseId()` read the user,
-course, and status through a single joined query. Unknown status or user type text is
-rejected by the enum mappers. Status changes retain the service's transaction boundary
-and domain transition checks.
+All three `findAll()` methods return records ordered by id. Enrollment lookups
+(`findById()`, `findAll()`, `findAllByUserId()`, and `findAllByCourseId()`) use an
+entity graph to load the user and course together with each enrollment. Filtered
+lists are also ordered by enrollment id.
+
+Status changes retain the service's transaction boundary and domain transition
+checks. Updating an enrollment preserves its id and does not insert another row.
+`JpaRepositoryPersistenceTests` verifies generated identifiers, updates, ordered and
+filtered reads, related entities outside a transaction, and persisted status changes
+and rejected transitions. JDBC is used only in integration tests to inspect stored
+values and verify database constraints independently of JPA.
+
+
+## Authentication and authorization
+
+The API uses Spring Security's JWT resource server support (no custom JWT filter).
+`AuthController` exposes registration and login, `AuthService` checks credentials
+and stores BCrypt password hashes, and `JwtService` signs HS256 access tokens.
+`SecurityConfig` verifies token signatures, expiration, and issuer, then maps the
+`role` claim to Spring authorities. The JWT subject is the user's database id.
+See the [Spring Security JWT documentation](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html).
+
+### Local setup
+
+Add a random `JWT_SECRET` of at least 32 UTF-8 bytes to the local `.env` (never
+commit it). For example, generate a value in PowerShell:
+
+```powershell
+[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+```
+
+Copy the generated string into `.env` as `JWT_SECRET=...`, then run
+`.\gradlew.bat bootRun`. The application deliberately refuses to start without
+a sufficiently long secret. Tests supply their own test-only secret.
+
+Flyway V2 adds a nullable `password_hash` and a unique index on normalized email.
+Existing emails are trimmed and lowercased. If existing records share the same
+normalized email, resolve those duplicates manually before startup; V2 will
+fail instead of deleting accounts. V1 is unchanged. Old profiles (including
+ones created through `POST /user`) have no password and cannot log in. Create a
+new account with another email; there is no password-reset flow in this example.
+
+### Register, log in, and call the API
+
+Registration always creates a `STUDENT`. There is no public role-selection field;
+extra fields such as `userType` do not grant privileges. Passwords must have at
+least 8 characters and at most 72 UTF-8 bytes (BCrypt's limit).
+
+```powershell
+$base = 'http://localhost:8080'
+$registration = Invoke-RestMethod -Method Post -Uri "$base/auth/register" `
+    -ContentType 'application/json' `
+    -Body '{"name":"Dana","email":"dana@example.test","password":"MyPassword123!"}'
+
+$login = Invoke-RestMethod -Method Post -Uri "$base/auth/login" `
+    -ContentType 'application/json' `
+    -Body '{"email":"dana@example.test","password":"MyPassword123!"}'
+
+$headers = @{ Authorization = "Bearer $($login.accessToken)" }
+Invoke-RestMethod -Uri "$base/course/all" -Headers $headers
+Invoke-RestMethod -Uri "$base/user/$($login.userId)" -Headers $headers
+
+$body = @{ user_id = $login.userId; course_id = 1 } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "$base/enrollment" -Headers $headers `
+    -ContentType 'application/json' -Body $body
+```
+
+Both registration (HTTP 201) and login (HTTP 200) return:
+
+```json
+{
+  "accessToken": "<signed JWT>",
+  "tokenType": "Bearer",
+  "expiresIn": 3600,
+  "userId": 1
+}
+```
+
+Use the token in `Authorization: Bearer <accessToken>` on subsequent requests.
+Token lifetime is configured through `security.jwt.expiration-seconds` in
+`application.properties`, using `JWT_EXPIRATION_SECONDS` from `.env` (default: 3600
+seconds, one hour). For example, set `JWT_EXPIRATION_SECONDS=900` for 15 minutes.
+The value must be greater than zero. Restart the application after changing it;
+the new lifetime applies to newly issued tokens. Existing tokens keep their
+original expiration. The response `expiresIn` uses the same configured value.
+After expiration, log in again. Invalid credentials or an
+invalid/expired token return 401; insufficient permissions return 403. Invalid
+registration fields return 400; an already registered email returns 409. Password
+hashes are excluded from user JSON, including users nested in enrollments.
+
+### Permissions
+
+| Endpoint | Access |
+| --- | --- |
+| `POST /auth/register`, `POST /auth/login` | Public |
+| `GET /course/{id}`, `GET /course/all` | Any authenticated user |
+| `POST /course` | TEACHER |
+| `POST /user`, `GET /user/all` | TEACHER |
+| `GET /user/{id}` | Own profile, or TEACHER |
+| `POST /enrollment` | Own `user_id`, or TEACHER |
+| `GET /enrollment/user/{userId}` | Own enrollments, or TEACHER |
+| `GET /enrollment/course/{courseId}` | TEACHER |
+| `PATCH /enrollment/{id}/status?status=STUDYING` | TEACHER |
+
+Other routes are denied by default. Requests are stateless; there is no HTTP
+session, form login, or Basic authentication. CORS permits the existing frontend
+at `http://localhost:5173`, including the Authorization header and PATCH requests.
+
+For this educational project, create the first teacher by registering normally
+and then changing that account's role directly in PostgreSQL:
+
+```sql
+UPDATE users SET user_type = 'TEACHER' WHERE email = 'teacher@example.test';
+```
+
+Log in again to obtain a token with the new role. Existing tokens retain their
+old role until they expire. There is no immediate token revocation, refresh-token
+flow, or public endpoint for promoting users.
+
+### Security tests
+
+```powershell
+# HTTP security tests, no database required:
+.\gradlew.bat test --tests '*AuthSecurityTests'
+
+# Full suite, using the dedicated PostgreSQL test database described above:
+.\gradlew.bat test
+```
+
+The security tests use real signed JWTs and verify registration, BCrypt hashing,
+login, duplicate/invalid input, role escalation rejection, own-user access,
+teacher access, invalid/tampered/expired tokens, CORS, and hidden password hashes.
+The authentication persistence tests also exercise V2 and credential storage in
+the dedicated PostgreSQL test database.

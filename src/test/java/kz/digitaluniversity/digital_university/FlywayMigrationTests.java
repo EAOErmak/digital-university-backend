@@ -42,7 +42,7 @@ class FlywayMigrationTests {
 
     @Test
     void initialMigrationIsRecordedAndDoesNotRunAgain() {
-        assertEquals("1", flyway.info().current().getVersion().toString());
+        assertEquals("2", flyway.info().current().getVersion().toString());
         assertEquals(1, jdbc.queryForObject(
                 "SELECT count(*) FROM flyway_schema_history WHERE version = '1' AND success",
                 Integer.class));
@@ -60,7 +60,7 @@ class FlywayMigrationTests {
         try {
             course = courses.save(Course.builder()
                     .name("Migration test course")
-                    .description("Created through JDBC")
+                    .description("Created through JPA")
                     .build());
             assertEquals(user.getEmail(), users.findById(user.getId()).orElseThrow().getEmail());
             assertEquals(UserType.STUDENT, users.findById(user.getId()).orElseThrow().getUserType());

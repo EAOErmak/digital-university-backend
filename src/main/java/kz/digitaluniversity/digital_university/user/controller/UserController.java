@@ -4,6 +4,7 @@ import kz.digitaluniversity.digital_university.user.dto.CreateUserRequestDto;
 import kz.digitaluniversity.digital_university.user.entity.User;
 import kz.digitaluniversity.digital_university.user.service.UserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -21,6 +22,7 @@ public class UserController {
         return userService.createUser(request.getName(), request.getEmail(), request.getUserType());
     }
 
+    @PreAuthorize("hasRole('TEACHER')")
     @GetMapping("/{id}")
     public User getUser(@PathVariable Long id) {
         return userService.getUserById(id);
