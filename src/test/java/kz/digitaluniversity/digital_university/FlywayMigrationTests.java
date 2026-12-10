@@ -41,10 +41,10 @@ class FlywayMigrationTests {
     private EnrollmentRepository enrollments;
 
     @Test
-    void initialMigrationIsRecordedAndDoesNotRunAgain() {
-        assertEquals("1", flyway.info().current().getVersion().toString());
-        assertEquals(1, jdbc.queryForObject(
-                "SELECT count(*) FROM flyway_schema_history WHERE version = '1' AND success",
+    void migrationsAreRecordedAndDoNotRunAgain() {
+        assertEquals("2", flyway.info().current().getVersion().toString());
+        assertEquals(2, jdbc.queryForObject(
+                "SELECT count(*) FROM flyway_schema_history WHERE version IN ('1', '2') AND success",
                 Integer.class));
         assertEquals(0, flyway.migrate().migrationsExecuted);
     }
