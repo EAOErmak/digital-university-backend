@@ -7,7 +7,11 @@ import kz.digitaluniversity.digital_university.auth.service.JwtService;
 import kz.digitaluniversity.digital_university.handler.ApiError;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.*;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -17,11 +21,15 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.server.resource.authentication.*;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Set;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
@@ -50,8 +58,45 @@ public class SecurityConfig {
     }
 
     @Bean
+    CorsConfigurationSource corsConfigurationSource(
+            @Value("${app.frontend-origin:http://localhost:5173}") String frontendOrigin) {
+        var cors = new CorsConfiguration();
+        cors.setAllowedOrigins(List.of(frontendOrigin));
+        cors.setAllowedMethods(List.of("GET", "POST", "PATCH", "OPTIONS"));
+        cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Correlation-Id"));
+        cors.setExposedHeaders(List.of("X-Correlation-Id"));
+
+        var source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", cors);
+        source.registerCorsConfiguration("/auth/**", cors);
+        return source;
+    }
+
+    @Bean
+    BearerTokenResolver bearerTokenResolver() {
+        var standardResolver = new DefaultBearerTokenResolver();
+        Set<String> publicAuthPaths =
+                Set.of(
+                        "/api/v1/auth/login",
+                        "/api/v1/auth/register",
+                        "/auth/login",
+                        "/auth/register");
+        return request -> {
+            String path = request.getRequestURI().substring(request.getContextPath().length());
+            if ("POST".equals(request.getMethod())
+                    && publicAuthPaths.contains(path)) return null;
+            return standardResolver.resolve(request);
+        };
+    }
+
+    @Bean
     SecurityFilterChain securityFilterChain(
-            HttpSecurity http, AuthenticationEntryPoint entry, AccessDeniedHandler denied)
+            HttpSecurity http,
+            AuthenticationEntryPoint entry,
+            AccessDeniedHandler denied,
+            @Qualifier("corsConfigurationSource") CorsConfigurationSource cors,
+            BearerTokenResolver bearerTokenResolver,
+            @Qualifier("jwtDecoder") JwtDecoder applicationJwtDecoder)
             throws Exception {
         var authorities = new JwtGrantedAuthoritiesConverter();
         authorities.setAuthoritiesClaimName("roles");
@@ -59,6 +104,7 @@ public class SecurityConfig {
         var converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(authorities);
         return http.csrf(csrf -> csrf.disable())
+                .cors(c -> c.configurationSource(cors))
                 .sessionManagement(
                         session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(
@@ -80,7 +126,18 @@ public class SecurityConfig {
                                                 "/actuator/health",
                                                 "/actuator/info")
                                         .permitAll()
-                                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/login")
+                                        .requestMatchers(
+                                                HttpMethod.POST,
+                                                "/api/v1/auth/login",
+                                                "/auth/login")
+                                        .permitAll()
+                                        .requestMatchers(
+                                                HttpMethod.POST,
+                                                "/api/v1/auth/register",
+                                                "/auth/register")
+                                        .permitAll()
+                                        .requestMatchers(
+                                                HttpMethod.OPTIONS, "/api/**", "/auth/**")
                                         .permitAll()
                                         .requestMatchers(
                                                 HttpMethod.POST, "/api/v1/enrollments/*/start")
@@ -93,7 +150,12 @@ public class SecurityConfig {
                                         .denyAll())
                 .oauth2ResourceServer(
                         r ->
-                                r.jwt(j -> j.jwtAuthenticationConverter(converter))
+                                r.bearerTokenResolver(bearerTokenResolver)
+                                        .jwt(
+                                                j ->
+                                                        j.decoder(applicationJwtDecoder)
+                                                                .jwtAuthenticationConverter(
+                                                                        converter))
                                         .authenticationEntryPoint(entry)
                                         .accessDeniedHandler(denied))
                 .build();

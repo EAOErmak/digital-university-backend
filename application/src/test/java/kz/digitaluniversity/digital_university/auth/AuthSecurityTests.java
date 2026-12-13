@@ -8,16 +8,26 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import kz.digitaluniversity.digital_university.auth.controller.AuthController;
 import kz.digitaluniversity.digital_university.auth.service.*;
 import kz.digitaluniversity.digital_university.config.*;
+import kz.digitaluniversity.digital_university.course.controller.CourseController;
+import kz.digitaluniversity.digital_university.course.entity.Course;
+import kz.digitaluniversity.digital_university.course.service.CourseService;
 import kz.digitaluniversity.digital_university.enrollment.domain.*;
 import kz.digitaluniversity.digital_university.enrollment.handler.EnrollmentController;
 import kz.digitaluniversity.digital_university.enrollment.service.EnrollmentService;
 import kz.digitaluniversity.digital_university.handler.*;
+import kz.digitaluniversity.digital_university.user.controller.UserController;
+import kz.digitaluniversity.digital_university.user.entity.User;
+import kz.digitaluniversity.digital_university.user.entity.UserType;
+import kz.digitaluniversity.digital_university.user.repository.UserRepository;
+import kz.digitaluniversity.digital_university.user.service.UserService;
 
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
@@ -28,7 +38,12 @@ import java.time.Duration;
 import java.util.*;
 
 @WebMvcTest(
-        controllers = {AuthController.class, EnrollmentController.class},
+        controllers = {
+            AuthController.class,
+            CourseController.class,
+            EnrollmentController.class,
+            UserController.class
+        },
         properties = {
             "security.jwt.secret=test-only-secret-not-for-production-123456789",
             "app.dev.student-password=test-student-password",
@@ -47,10 +62,14 @@ import java.util.*;
 class AuthSecurityTests {
     @Autowired MockMvc mvc;
     @Autowired JwtService jwt;
-    @Autowired JwtDecoder decoder;
+    @Autowired @Qualifier("jwtDecoder") JwtDecoder decoder;
     @Autowired org.springframework.security.oauth2.jwt.JwtEncoder encoder;
     @Autowired UserDetailsService users;
+    @Autowired PasswordEncoder passwords;
     @MockitoBean EnrollmentService service;
+    @MockitoBean CourseService courseService;
+    @MockitoBean UserService userService;
+    @MockitoBean UserRepository userRepository;
     final UUID id = UUID.randomUUID();
 
     EnrollmentView view(EnrollmentStatus status) {
@@ -98,6 +117,115 @@ class AuthSecurityTests {
     }
 
     @Test
+    void currentProfileIncludesDisplayNameRoleAndReferenceUserId() throws Exception {
+        when(userRepository.findByEmailIgnoreCase("student"))
+                .thenReturn(
+                        Optional.of(
+                                User.builder()
+                                        .id(42L)
+                                        .email("student")
+                                        .name("Student Nickname")
+                                        .userType(UserType.STUDENT)
+                                        .build()));
+
+        mvc.perform(get("/api/me").header("Authorization", bearer("student")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("userId").value(42))
+                .andExpect(jsonPath("username").value("student"))
+                .andExpect(jsonPath("name").value("Student Nickname"))
+                .andExpect(jsonPath("email").value("student"))
+                .andExpect(jsonPath("authorities[0]").value("ROLE_STUDENT"));
+    }
+
+    @Test
+    void studentsCanReadCourseCatalogAndTeachersCanReadUsers() throws Exception {
+        when(courseService.getListCourses())
+                .thenReturn(
+                        List.of(
+                                Course.builder()
+                                        .id(7L)
+                                        .name("Java")
+                                        .description("Java fundamentals")
+                                        .build()));
+        when(userService.getListUser())
+                .thenReturn(
+                        List.of(
+                                User.builder()
+                                        .id(42L)
+                                        .email("student@example.test")
+                                        .name("Student")
+                                        .userType(UserType.STUDENT)
+                                        .build()));
+
+        mvc.perform(get("/api/v1/courses").header("Authorization", bearer("student")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(7))
+                .andExpect(jsonPath("$[0].name").value("Java"));
+        mvc.perform(get("/api/v1/users").header("Authorization", bearer("teacher")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].email").value("student@example.test"))
+                .andExpect(jsonPath("$[0].userType").value("STUDENT"));
+    }
+
+    @Test
+    void onlyTeachersCanCreateAndUpdateCourses() throws Exception {
+        when(courseService.createCourse("Java", "Java fundamentals"))
+                .thenReturn(
+                        Course.builder()
+                                .id(8L)
+                                .name("Java")
+                                .description("Java fundamentals")
+                                .build());
+        when(courseService.updateCourse(8L, "Java II", "Advanced Java"))
+                .thenReturn(
+                        Course.builder()
+                                .id(8L)
+                                .name("Java II")
+                                .description("Advanced Java")
+                                .build());
+
+        mvc.perform(
+                        post("/api/v1/courses")
+                                .header("Authorization", bearer("student"))
+                                .contentType("application/json")
+                                .content(
+                                        json(
+                                                Map.of(
+                                                        "name",
+                                                        "Java",
+                                                        "description",
+                                                        "Java fundamentals"))))
+                .andExpect(status().isForbidden());
+        mvc.perform(
+                        post("/api/v1/courses")
+                                .header("Authorization", bearer("teacher"))
+                                .contentType("application/json")
+                                .content(
+                                        json(
+                                                Map.of(
+                                                        "name",
+                                                        "Java",
+                                                        "description",
+                                                        "Java fundamentals"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("id").value(8))
+                .andExpect(jsonPath("name").value("Java"));
+        mvc.perform(
+                        patch("/api/v1/courses/8")
+                                .header("Authorization", bearer("teacher"))
+                                .contentType("application/json")
+                                .content(
+                                        json(
+                                                Map.of(
+                                                        "name",
+                                                        "Java II",
+                                                        "description",
+                                                        "Advanced Java"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("name").value("Java II"));
+    }
+
+    @Test
     void unknownUserAndWrongPasswordHaveSameError() throws Exception {
         for (String user : List.of("student", "unknown"))
             mvc.perform(
@@ -109,6 +237,139 @@ class AuthSecurityTests {
                     .andExpect(jsonPath("code").value("UNAUTHENTICATED"))
                     .andExpect(jsonPath("message").value("bad username or password"))
                     .andExpect(jsonPath("correlationId").value("login-1"));
+    }
+
+    @Test
+    void registrationCreatesStudentWithNormalizedEmailAndBcryptPassword() throws Exception {
+        when(userRepository.existsByEmailIgnoreCase("new@example.test")).thenReturn(false);
+        when(userRepository.saveAndFlush(any(User.class)))
+                .thenAnswer(
+                        invocation -> {
+                            User user = invocation.getArgument(0);
+                            user.setId(42L);
+                            return user;
+                        });
+
+        var response =
+                mvc.perform(
+                                post("/auth/register")
+                                        .header("Authorization", "Bearer stale-invalid-token")
+                                        .contentType("application/json")
+                                        .content(
+                                                json(
+                                                        Map.of(
+                                                                "name",
+                                                                "New Student",
+                                                                "email",
+                                                                "NEW@Example.Test",
+                                                                "password",
+                                                                "secret-password",
+                                                                "userType",
+                                                                "TEACHER"))))
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("tokenType").value("Bearer"))
+                        .andExpect(jsonPath("expiresIn").value(900))
+                        .andReturn();
+
+        var captor = org.mockito.ArgumentCaptor.forClass(User.class);
+        verify(userRepository).saveAndFlush(captor.capture());
+        User saved = captor.getValue();
+        assertEquals("new@example.test", saved.getEmail());
+        assertEquals(UserType.STUDENT, saved.getUserType());
+        assertNotEquals("secret-password", saved.getPasswordHash());
+        assertTrue(passwords.matches("secret-password", saved.getPasswordHash()));
+
+        String token =
+                com.jayway.jsonpath.JsonPath.read(
+                        response.getResponse().getContentAsString(), "$.accessToken");
+        var decoded = decoder.decode(token);
+        assertEquals("new@example.test", decoded.getSubject());
+        assertEquals(List.of("STUDENT"), decoded.getClaimAsStringList("roles"));
+        mvc.perform(get("/api/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("authorities[0]").value("ROLE_STUDENT"));
+    }
+
+    @Test
+    void registrationRejectsDuplicateEmail() throws Exception {
+        when(userRepository.existsByEmailIgnoreCase("taken@example.test")).thenReturn(true);
+        mvc.perform(
+                        post("/api/v1/auth/register")
+                                .header("Authorization", "Bearer stale-invalid-token")
+                                .contentType("application/json")
+                                .content(
+                                        json(
+                                                Map.of(
+                                                        "name",
+                                                        "Already Taken",
+                                                        "email",
+                                                        "taken@example.test",
+                                                        "password",
+                                                        "secret-password"))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("code").value("DUPLICATE_EMAIL"));
+        verify(userRepository, never()).saveAndFlush(any(User.class));
+    }
+
+    @Test
+    void loginAcceptsRegisteredEmailAsUsernameOrEmailField() throws Exception {
+        User account =
+                User.builder()
+                        .id(44L)
+                        .email("person@example.test")
+                        .name("Person")
+                        .passwordHash(passwords.encode("secret-password"))
+                        .userType(UserType.TEACHER)
+                        .build();
+        when(userRepository.findByEmailIgnoreCase("person@example.test"))
+                .thenReturn(Optional.of(account));
+
+        var response =
+                mvc.perform(
+                        post("/api/v1/auth/login")
+                                .contentType("application/json")
+                                .content(
+                                        json(
+                                                Map.of(
+                                                        "email",
+                                                        "person@example.test",
+                                                        "password",
+                                                        "secret-password"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("accessToken").isNotEmpty())
+                .andReturn();
+        String token =
+                com.jayway.jsonpath.JsonPath.read(
+                        response.getResponse().getContentAsString(), "$.accessToken");
+        assertEquals(List.of("TEACHER"), decoder.decode(token).getClaimAsStringList("roles"));
+        mvc.perform(get("/api/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("authorities[0]").value("ROLE_TEACHER"));
+    }
+
+    @Test
+    void configuredFrontendCanSendCorsPreflightRequests() throws Exception {
+        for (String path : List.of("/api/v1/auth/register", "/auth/register"))
+            mvc.perform(
+                            options(path)
+                                    .header("Origin", "http://localhost:5173")
+                                    .header("Access-Control-Request-Method", "POST"))
+                    .andExpect(status().isOk())
+                    .andExpect(
+                            header()
+                                    .string(
+                                            "Access-Control-Allow-Origin",
+                                            "http://localhost:5173"));
+        mvc.perform(
+                        options("/api/v1/courses/1")
+                                .header("Origin", "http://localhost:5173")
+                                .header("Access-Control-Request-Method", "PATCH"))
+                .andExpect(status().isOk())
+                .andExpect(
+                        header()
+                                .string(
+                                        "Access-Control-Allow-Origin",
+                                        "http://localhost:5173"));
     }
 
     @Test

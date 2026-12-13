@@ -32,6 +32,17 @@ public class CourseService {
                 .orElseThrow(() -> new CourseNotFoundException("Курс с id=" + id + " не найден"));
     }
 
+    public Course updateCourse(Long id, String name, String description) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Название курса не может быть пустым");
+        }
+
+        Course course = getCourseById(id);
+        course.setName(name);
+        course.setDescription(description);
+        return courseRepository.save(course);
+    }
+
     public List<Course> getListCourses() {
         return courseRepository.findAll();
     }

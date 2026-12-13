@@ -28,6 +28,8 @@ management:
 security:
   jwt:
     secret: ${CSS_JWT_SECRET}
+app:
+  frontend-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
 logging:
   pattern:
     level: '%5p correlationId=%X{correlationId:-}'

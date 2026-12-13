@@ -1,6 +1,9 @@
 package kz.digitaluniversity.digital_university.handler;
 
 import kz.digitaluniversity.digital_university.enrollment.domain.*;
+import kz.digitaluniversity.digital_university.auth.service.DuplicateEmailException;
+import kz.digitaluniversity.digital_university.course.service.CourseNotFoundException;
+import kz.digitaluniversity.digital_university.user.service.UserNotFoundException;
 
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.ResponseEntity;
@@ -38,7 +41,12 @@ public class ApiExceptionHandler {
         return error(400, "VALIDATION", "invalid request field");
     }
 
-    @ExceptionHandler({EnrollmentNotFound.class, NoResourceFoundException.class})
+    @ExceptionHandler({
+        EnrollmentNotFound.class,
+        CourseNotFoundException.class,
+        UserNotFoundException.class,
+        NoResourceFoundException.class
+    })
     ResponseEntity<ApiError> missing() {
         return error(404, "NOT_FOUND", "resource not found");
     }
@@ -46,6 +54,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(DuplicateEnrollment.class)
     ResponseEntity<ApiError> duplicate() {
         return error(409, "DUPLICATE", "enrollment already registered");
+    }
+
+    @ExceptionHandler(DuplicateEmailException.class)
+    ResponseEntity<ApiError> duplicateEmail() {
+        return error(409, "DUPLICATE_EMAIL", "email already registered");
     }
 
     @ExceptionHandler({IllegalStateException.class, OptimisticLockingFailureException.class})
