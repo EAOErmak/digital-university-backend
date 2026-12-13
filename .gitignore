@@ -38,3 +38,8 @@ out/
 
 # Local environment variables
 .env
+
+# Maven output and local configuration
+**/target/
+.env.*
+*.log
