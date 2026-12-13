@@ -2,8 +2,11 @@
 
 ## Unreleased
 
+- Restore Gradle at the project owner's request, retaining both modules and all
+  application changes; update the wrapper, IntelliJ setup, Docker and CI commands.
+
 - Align the existing Digital University enrollment workflow with Java 21,
-  Spring Boot 3.4 and a two-module Maven build.
+  Spring Boot 3.4 and a two-module Gradle build.
 - Isolate domain rules and sealed statuses; add a validated enrollment ID.
 - Add V3 for enrollment UUIDs/business-key uniqueness without rewriting V1/V2.
 - Replace the old HTTP surface with create/read/start enrollment routes,

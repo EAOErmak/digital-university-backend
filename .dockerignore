@@ -4,6 +4,6 @@
 .git
 .idea
 .gradle
-build
+**/build
 bin
 work

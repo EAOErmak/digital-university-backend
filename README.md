@@ -6,7 +6,7 @@ We build Digital University. Students and teachers track course enrollments.
 This is the existing university backend, refactored as one modular monolith:
 one Java 21 / Spring Boot 3.4 program and one PostgreSQL database.
 
-The Maven reactor has two modules:
+The Gradle build has two modules:
 
 - `domain`: enrollment identifiers, sealed statuses, transition policy, rules,
   domain exceptions and the outbound approval port. No Spring or persistence dependency.
@@ -31,14 +31,16 @@ flowchart LR
 
 ### Build and run
 
-Java 21 and Maven 3.9 are required. The Maven wrapper can bootstrap Maven.
+Java 21 is required. Use the Gradle 8.14 wrapper; no system Gradle is needed.
+The project uses Gradle at the owner's request; the course checklist's Maven
+commands are replaced with the wrapper commands below.
 
-When reopening an existing IntelliJ Gradle checkout, unlink the old project in
-the Gradle tool window, then open the root `pom.xml` as a Maven project and let
-both modules synchronize. Select Java 21 and run
+In IntelliJ, unlink any previous Maven import, open the root `settings.gradle`
+as a Gradle project and let both modules synchronize. Use Java 21 for the Gradle
+JVM. Start the `bootRun` task from the root project, or run
 `kz.digitaluniversity.digital_university.config.DigitalUniversityApplication`
-with the `application` module classpath. Old Gradle run configurations and the
-former main-class package no longer apply; do not run `gradle init`.
+with the `digital-university.application.main` module classpath.
+
 Run verification against a **dedicated** PostgreSQL 16 test database:
 
 ```powershell
@@ -46,10 +48,11 @@ java -version
 $env:TEST_DB_URL = 'jdbc:postgresql://localhost:5432/digital_university_test'
 $env:TEST_DB_USERNAME = 'postgres'
 $env:TEST_DB_PASSWORD = '<local test database password>'
-.\mvnw.cmd -B -ntp verify
+.\gradlew.bat clean build
 ```
 
-`mvn -q test` and `mvn -q verify` also work when Maven is installed.
+`./gradlew test` runs both modules' tests; `./gradlew build` verifies and packages them.
+On Windows use `gradlew.bat` instead of `./gradlew`.
 The tests DELETE their rows, never DROP tables. The rollback count test runs
 outside a test transaction. Unit/MVC/socket tests need no database; full verification
 also boots the application, validates Flyway/JPA and checks PostgreSQL rollback.
@@ -65,9 +68,7 @@ $env:CSS_JWT_SECRET = '<random value of at least 32 UTF-8 bytes>'
 $env:CSS_DEV_STUDENT_PASSWORD = '<student demo password>'
 $env:CSS_DEV_TEACHER_PASSWORD = '<teacher demo password>'
 $env:APP_DOWNSTREAM_BASEURL = 'http://localhost:8090'
-.\mvnw.cmd install
-Set-Location application
-..\mvnw.cmd spring-boot:run
+.\gradlew.bat bootRun
 ```
 
 The `dev` profile binds the downstream timeout to `2s`. The isolated configuration
@@ -170,9 +171,10 @@ and the outbound adapter reuse it. Completion logs include
 
 ### Docker and delivery
 
-The root Dockerfile copies only POMs/source, builds one jar, then runs a JRE as
-user `app`. Database tests run in CI before deployment; image packaging skips
-tests because no database is available in the Docker build stage.
+The root Dockerfile copies the wrapper, build scripts and source, builds one
+executable jar, then runs a JRE as user `app`. Database tests run in CI before
+deployment; image packaging runs `:application:bootJar`, which does not execute
+database tests.
 
 ```powershell
 docker build -t digital-university .
@@ -185,7 +187,7 @@ docker run --rm -p 8080:8080 -e SPRING_PROFILES_ACTIVE=dev `
 
 Verify health is 200/UP and env is 404 on this local container before deploying.
 The `verify` CI job runs for every push/PR with Temurin 21 and PostgreSQL 16,
-executes `mvn -B -ntp verify`, builds the image and checks container health/env.
+executes `./gradlew --no-daemon clean build`, builds the image and checks container health/env.
 The dependent `deploy` job runs only for a green push to main and calls the
 GitHub secret `RENDER_DEPLOY_HOOK`; PRs stop at verification.
 
