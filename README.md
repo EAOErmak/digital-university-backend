@@ -32,6 +32,13 @@ flowchart LR
 ### Build and run
 
 Java 21 and Maven 3.9 are required. The Maven wrapper can bootstrap Maven.
+
+When reopening an existing IntelliJ Gradle checkout, unlink the old project in
+the Gradle tool window, then open the root `pom.xml` as a Maven project and let
+both modules synchronize. Select Java 21 and run
+`kz.digitaluniversity.digital_university.config.DigitalUniversityApplication`
+with the `application` module classpath. Old Gradle run configurations and the
+former main-class package no longer apply; do not run `gradle init`.
 Run verification against a **dedicated** PostgreSQL 16 test database:
 
 ```powershell
