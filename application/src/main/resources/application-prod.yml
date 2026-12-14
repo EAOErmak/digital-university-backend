@@ -5,7 +5,7 @@ spring:
     password: ${CSS_DB_PASSWORD}
 app:
   downstream:
-    base-url: ${APP_DOWNSTREAM_BASEURL}
+    base-url: ${APP_DOWNSTREAM_BASEURL:}
     timeout: 2s
   accounts:
     student-hash: ${CSS_STUDENT_PASSWORD_HASH}

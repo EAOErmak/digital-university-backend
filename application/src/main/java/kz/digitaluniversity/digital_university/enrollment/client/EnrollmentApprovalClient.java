@@ -3,12 +3,10 @@ package kz.digitaluniversity.digital_university.enrollment.client;
 import kz.digitaluniversity.digital_university.enrollment.domain.*;
 
 import org.slf4j.MDC;
-import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
-@Component
 public class EnrollmentApprovalClient implements EnrollmentApproval {
     private final RestClient client;
 

@@ -186,6 +186,12 @@ Both connect/read timeouts use the bound Duration. Tests lock the required-call
 choice, including database state after failure, a real JDK HttpServer sleeping
 one second versus a 200ms client timeout (no Spring), and one fast 503 call.
 The external approval system must be available for a successful senior action.
+In `prod`, `APP_DOWNSTREAM_BASEURL` may be omitted or left empty. The application
+then starts normally, so health, login, registration, courses and enrollment
+create/read remain available. Starting an enrollment returns 503 DOWNSTREAM and
+leaves the row unchanged until a real approval service is configured. No approval
+is fabricated and no outbound call is made while the URL is absent. An invalid
+non-empty URL still fails configuration validation.
 The database lock prevents simultaneous `/start` requests from approving twice.
 
 The highest-precedence correlation filter accepts a bounded safe incoming
@@ -221,7 +227,8 @@ Render auto-deploy; the CI job is the only deployment trigger. Render sets PORT.
 Configure these names in the dashboard, with no values committed:
 `SPRING_PROFILES_ACTIVE=prod`, `CSS_DB_URL` (internal jdbc:postgresql URL, no
 password in URL), `CSS_DB_USER`, `CSS_DB_PASSWORD`, `CSS_JWT_SECRET`,
-`APP_DOWNSTREAM_BASEURL` and `FRONTEND_ORIGIN`. Production
+`FRONTEND_ORIGIN`. Set `APP_DOWNSTREAM_BASEURL` only when a real approval service
+is available; omit it otherwise. Production
 demo login also needs operator-provided
 `CSS_STUDENT_PASSWORD_HASH` and `CSS_TEACHER_PASSWORD_HASH` (BCrypt), which
 provision the in-memory demo roles. Registered accounts are stored in `users`.

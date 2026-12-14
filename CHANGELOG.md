@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Allow production startup without an approval URL. Keep enrollment start blocked
+  with 503 and preserve the current status until the required approval is configured.
+
 - Restore Gradle at the project owner's request, retaining both modules and all
   application changes; update the wrapper, IntelliJ setup, Docker and CI commands.
 
