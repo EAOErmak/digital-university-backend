@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    url: ${CSS_DB_URL:jdbc:postgresql://localhost:5432/digital_university}
+    username: ${CSS_DB_USER:css}
+    password: ${CSS_DB_PASSWORD}
+app:
+  downstream:
+    base-url: ${APP_DOWNSTREAM_BASEURL:http://localhost:8090}
+    timeout: 2s
+  dev:
+    student-password: ${CSS_DEV_STUDENT_PASSWORD}
+    teacher-password: ${CSS_DEV_TEACHER_PASSWORD}

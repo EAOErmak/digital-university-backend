@@ -1,0 +1,54 @@
+name: Verify and deploy
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: digital_university_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 10s
+          --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Verify
+        run: ./gradlew --no-daemon clean build
+      - name: Build image
+        run: docker build -t digital-university:ci .
+      - name: Check local container before deployment
+        env:
+          CSS_JWT_SECRET: ${{ secrets.CI_JWT_SECRET }}
+        run: |
+          export CSS_JWT_SECRET="${CSS_JWT_SECRET:-$(openssl rand -hex 32)}"
+          docker run -d --name university --add-host=host.docker.internal:host-gateway -p 8080:8080             -e SPRING_PROFILES_ACTIVE=dev -e CSS_JWT_SECRET             -e CSS_DB_URL=jdbc:postgresql://host.docker.internal:5432/digital_university_test             -e CSS_DB_USER=postgres -e CSS_DB_PASSWORD=postgres             -e CSS_DEV_STUDENT_PASSWORD="$(openssl rand -hex 16)"             -e CSS_DEV_TEACHER_PASSWORD="$(openssl rand -hex 16)" digital-university:ci
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8080/actuator/health > health.json; then break; fi
+            sleep 2
+          done
+          python3 -c 'import json; assert json.load(open("health.json"))["status"] == "UP"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/actuator/env)" = 404
+  deploy:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render deployment
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+        run: |
+          test -n "$DEPLOY_HOOK"
+          curl --fail --silent --show-error --output /dev/null --request POST "$DEPLOY_HOOK"

@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Digital University</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<body><main>
+<h1>Digital University</h1><p>Track a student's course enrollment.</p>
+<p><strong>STUDENT</strong> creates and reads enrollments. <strong>TEACHER</strong> can also start learning.</p>
+<p>Dev-only usernames: <code>student</code>, <code>teacher</code>. Use the passwords configured by the operator.</p>
+<section><h2>Sign in</h2><form id="login"><label>Username <input id="username" autocomplete="username" required></label><label>Password <input id="password" type="password" autocomplete="current-password" required></label><button>Sign in</button></form>
+<button id="logout" type="button">Log out</button><p id="identity">Signed out</p></section>
+<section><h2>Enrollment</h2><p>User and course profiles must already exist in the university database.</p>
+<form id="create"><label>User ID <input id="userId" type="number" min="1" required></label><label>Course ID <input id="courseId" type="number" min="1" required></label><button>Create enrollment</button></form>
+<label>Enrollment UUID <input id="enrollmentId"></label><button id="read" type="button">Read</button><button id="start" type="button">Start learning (TEACHER)</button>
+</section><section aria-live="polite"><h2>Response</h2><pre id="result">Ready</pre></section>
+</main></body></html>

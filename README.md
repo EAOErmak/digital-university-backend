@@ -2,148 +2,255 @@
 
 ## Product
 
-We build Digital University, a flexible IT education platform combining online learning with in-person assessment. Students and instructors track a student's course enrollment (`Enrollment`) and its status.
+We build Digital University. Students and teachers track course enrollments.
+This is the existing university backend, refactored as one modular monolith:
+one Java 21 / Spring Boot 3.4 program and one PostgreSQL database.
 
-The platform is designed for studying theory, completing assignments, and collaborating on projects online. Exams, project defenses, and activities requiring physical presence take place in person.
+The Gradle build has two modules:
 
-The current application uses JDBC for users, courses, and enrollments, and Flyway for migrations. JPA entity annotations and Hibernate schema validation are still present. This does not yet satisfy all Lab 3 restrictions and requirements.
+- `domain`: enrollment identifiers, sealed statuses, transition policy, rules,
+  domain exceptions and the outbound approval port. No Spring or persistence dependency.
+- `application`: REST DTOs and handlers, configuration, services, JPA persistence,
+  the RestClient adapter, static frontend and existing user/course profiles.
 
-Technologies: Java 21, Gradle, Spring Boot, and PostgreSQL. The assignment's Maven verification command is not currently supported by this Gradle project.
+HTTP and persistence adapters depend on the domain. The external systems are
+PostgreSQL and the approval HTTP system. The approval adapter could become a
+separate service later; this repository does not introduce another backend.
 
-## Core item
-
-The core item is `Enrollment`: one student's registration for a specific course offering. For example, a student's enrollment in “Introduction to Programming, Fall 2026.”
-
-The three main Java types are:
-
-- `EnrollmentStatus` — the enumeration of enrollment statuses.
-- `EnrollmentPolicy` — the rules governing status transitions.
-- `EnrollmentRule` — the configured checks used by the enrollment service.
-
-Lab 3 also requires an `EnrollmentId` that rejects null and blank values; this domain type and its validation tests are still pending.
-
-The statuses are:
-
-- `ENROLLED` — the student is registered for the course.
-- `STUDYING` — the student has started learning.
-- `COMPLETED` — the student has successfully completed the course.
-- `FAILED` — the student has failed the course; this is a terminal status.
-
-`EnrollmentPolicy.move(from, to)` returns the target status for an allowed transition and throws `IllegalStateException` for a forbidden transition. Allowed transitions are `ENROLLED` → `STUDYING` and `STUDYING` → `COMPLETED` or `FAILED`. No transition out of `COMPLETED` or `FAILED` is allowed. The four rows below are the required Lab 3 examples; a separate test covers the additional `FAILED` outcome.
-
-At this stage, the method validates only the order of statuses. Checking grades, assignment completion, and in-person assessment results is planned for future development.
-
-## Status table
-
-| From | To | Allowed | Result |
-| --- | --- | --- | --- |
-| `ENROLLED` | `STUDYING` | Yes | Returns `STUDYING`: the student begins learning. |
-| `STUDYING` | `COMPLETED` | Yes | Returns `COMPLETED`: completion is a valid next stage. |
-| `ENROLLED` | `COMPLETED` | No | Throws `IllegalStateException`: the learning stage cannot be skipped. |
-| `COMPLETED` | `STUDYING` | No | Throws `IllegalStateException`: a completed enrollment preserves the learning result; retaking the course requires a new enrollment. |
-
-These four transitions are covered by parameterized tests in `EnrollmentPolicyTest` using `@CsvSource`. `EnrollmentServiceTest` mocks the outbound `EnrollmentRepository`, verifies saving an allowed transition, and verifies that a forbidden transition neither changes nor saves the enrollment. These unit tests use no real database or HTTP endpoint.
-
-Check the Java version:
-
-```bash
-java -version
+```mermaid
+flowchart LR
+  Browser --> API[REST handlers and JWT security]
+  API --> Service[Enrollment service]
+  Service --> Domain[Domain policy and rules]
+  Service --> JPA[JPA adapter]
+  JPA --> DB[(PostgreSQL)]
+  Service --> Port[Domain approval port]
+  Port --> Client[RestClient adapter]
+  Client --> Approval[External approval system]
 ```
 
-Java 21 is required. Configure the dedicated PostgreSQL test database as described below, then run tests from the project root:
+### Build and run
 
-```bash
-.\gradlew.bat test
-```
+Java 21 is required. Use the Gradle 8.14 wrapper; no system Gradle is needed.
+The project uses Gradle at the owner's request; the course checklist's Maven
+commands are replaced with the wrapper commands below.
 
-The implementation is ready when all tests pass and the command exits with code `0`. This README defines the requirements; it does not certify that the tests have been run or passed.
+In IntelliJ, unlink any previous Maven import, open the root `settings.gradle`
+as a Gradle project and let both modules synchronize. Use Java 21 for the Gradle
+JVM. Start the `bootRun` task from the root project, or run
+`kz.digitaluniversity.digital_university.config.DigitalUniversityApplication`
+with the `digital-university.application.main` module classpath.
 
-## Forbidden — why
-
-1. **`ENROLLED` → `COMPLETED`**. Registering for a course does not mean mastering it. This transition would allow the course to be marked as completed without going through the learning stage.
-2. **`COMPLETED` → `STUDYING`**. A completed enrollment records the result of a specific course attempt. Reopening it would mix the previous attempt with a new one. Retaking the course requires a new `Enrollment`.
-
-The project uses one Git repository throughout the semester. The lab submission requires the implementation, this README, passing tests, and a commit with a meaningful message.
-
-## Database migrations
-
-The application uses Flyway for PostgreSQL migrations. Flyway is explicitly
-forbidden by the Lab 3 assignment, so this setup does not satisfy that restriction.
-The project currently builds with Gradle; use the wrapper commands below.
-
-`src/main/resources/db/migration/V1__create_university_tables.sql` creates `users`,
-`courses`, and `enrollments` in an empty database. The schema matches the current entity
-and JDBC mappings: generated `BIGINT` identifiers, required fields, enrollment foreign
-keys, and a status check for `ENROLLED`, `STUDYING`, `COMPLETED`, and `FAILED`.
-The user type check permits `STUDENT` and `TEACHER`.
-
-Set the existing local `.env` values `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` to an
-empty PostgreSQL database, then start the application from the project root:
+Run verification against a **dedicated** PostgreSQL 16 test database:
 
 ```powershell
+java -version
+$env:TEST_DB_URL = 'jdbc:postgresql://localhost:5432/digital_university_test'
+$env:TEST_DB_USERNAME = 'postgres'
+$env:TEST_DB_PASSWORD = '<local test database password>'
+.\gradlew.bat clean build
+```
+
+`./gradlew test` runs both modules' tests; `./gradlew build` verifies and packages them.
+On Windows use `gradlew.bat` instead of `./gradlew`.
+The tests DELETE their rows, never DROP tables. The rollback count test runs
+outside a test transaction. Unit/MVC/socket tests need no database; full verification
+also boots the application, validates Flyway/JPA and checks PostgreSQL rollback.
+
+Set local environment variables in your terminal (no `.env` is loaded or committed):
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE = 'dev'
+$env:CSS_DB_URL = 'jdbc:postgresql://localhost:5432/digital_university'
+$env:CSS_DB_USER = 'css'
+$env:CSS_DB_PASSWORD = '<local database password>'
+$env:CSS_JWT_SECRET = '<random value of at least 32 UTF-8 bytes>'
+$env:CSS_DEV_STUDENT_PASSWORD = '<student demo password>'
+$env:CSS_DEV_TEACHER_PASSWORD = '<teacher demo password>'
+$env:APP_DOWNSTREAM_BASEURL = 'http://localhost:8090'
+$env:FRONTEND_ORIGIN = 'http://localhost:5173'
 .\gradlew.bat bootRun
 ```
 
-Flyway applies V1 before Hibernate validates the entity mappings. Hibernate no longer
-creates or updates tables (`ddl-auto=validate`), and `HIBERNATE_DDL_AUTO` is no longer
-used. Flyway records successful migrations in `flyway_schema_history`; subsequent
-starts do not reapply V1. Automatic baselining is disabled: a non-empty schema without
-Flyway history is rejected. For the demonstration, create a fresh database yourself
-before starting the application.
+`.env` files are not loaded automatically; set these values in the process
+environment.
 
-For the next schema change, add `V2__describe_the_change.sql` in the same directory,
-then V3, and so on. Do not edit a migration after it has been applied; Flyway validates
-its checksum. Do not put database passwords in migration files or commit `.env`.
+The `dev` profile binds the downstream timeout to `2s`. The isolated configuration
+test loads this YAML without opening a socket. `PORT` defaults to 8080.
+Frontend: [local page](http://localhost:8080/).
+OpenAPI: [Swagger UI](http://localhost:8080/swagger-ui.html).
+Health: [health](http://localhost:8080/actuator/health).
 
-### PostgreSQL tests
+## Core item
 
-Tests use a separate database and do not import the application's `.env`. Create an
-empty test database once with a PostgreSQL account that can create tables:
+`Enrollment` records one user's registration for one course. The business key is
+`userId:courseId`; repeating it is a domain `DuplicateEnrollment`, HTTP 409,
+and preserves the original row. User/course profiles are reference data. Authenticated
+students and teachers can browse courses at `/api/v1/courses`; teachers can create
+and edit courses and list/create user profiles through `/api/v1/courses` and
+`/api/v1/users`. `/api/me` supplies the signed-in user's profile ID, name, email,
+and authorities so the frontend can create a student's enrollment without asking
+them to look up their database ID. For a clean local database, create demo course
+data yourself after Flyway boots:
 
 ```sql
-CREATE DATABASE digital_university_test;
+INSERT INTO users(email,name,user_type)
+VALUES ('demo@example.test','Demo student','STUDENT') RETURNING id;
+INSERT INTO courses(name,description)
+VALUES ('Java 21','Enrollment demonstration') RETURNING id;
 ```
 
-Configure the test connection and run the full test suite:
+These are reference profiles, separate from the in-memory `student` / STUDENT and
+`teacher` / TEACHER demo logins (BCrypt, passwords from the environment). Publicly
+registered accounts are stored in `users`; their password hashes use the existing
+V2 `password_hash` column. Public registration always assigns STUDENT.
+
+`EnrollmentId` is a record rejecting null/blank. `EnrollmentStatus` is sealed with
+ENROLLED, STUDYING, COMPLETED and FAILED variants. `EnrollmentTransitionRule`
+checks the policy and `EnrollmentStopRule` requires a user and course.
+The chain is wired in configuration and injected into the transactional service.
+Services return domain records; controllers return response records, never entities.
+
+### API and roles
+
+| Request | STUDENT (junior) | TEACHER (senior) |
+| --- | --- | --- |
+| `GET /api/v1/courses` | Read | Read |
+| `GET /api/v1/courses/{id}` | Read | Read |
+| `POST /api/v1/courses` | 403 | Create |
+| `PATCH /api/v1/courses/{id}` | 403 | Update |
+| `GET /api/v1/users` | 403 | Read |
+| `POST /api/v1/users` | 403 | Create |
+| `PATCH /api/v1/users/{id}` | 403 | Update |
+| `POST /api/v1/enrollments` | Create | Create |
+| `GET /api/v1/enrollments/{uuid}` | Read | Read |
+| `POST /api/v1/enrollments/{uuid}/start` | 403; service not called | ENROLLED → STUDYING |
+
+Create body: `{"userId":1,"courseId":1}`. Success is 201 with Location.
+GET uses a surrogate UUID, never the business key. Invalid fields return 400
+VALIDATION, missing rows 404 NOT_FOUND, duplicate registration 409 DUPLICATE.
+Forbidden transitions return 409 CONFLICT. Enrollments have no list, PUT, PATCH
+or DELETE routes. The actor of `/start` comes from the authenticated username.
+
+`POST /api/v1/auth/login` accepts a demo login or registered email as `username`
+(or `email`), plus `password`. `POST /api/v1/auth/register` accepts `name`, `email`
+and `password`, creates a STUDENT account, and returns 201. Duplicate emails return
+409. The auth endpoints also accept the legacy `/auth/login` and `/auth/register`
+paths. Any Authorization header is ignored on these public POSTs.
+
+Both endpoints return `accessToken`, `tokenType: Bearer`, `expiresIn: 900`.
+HS256 tokens have issuer `digital-university`, username subject and a `roles`
+array without the ROLE_ prefix. `GET /api/me` returns `userId`, `username`, display `name`, `email`, and
+`authorities`; accounts without a linked profile have a null `userId`.
+Login and registration are public; the API is stateless with no form login or
+HTTP Basic. CORS allows the configured `FRONTEND_ORIGIN`, defaulting
+to `http://localhost:5173`. A Vite frontend must call the backend at
+`http://localhost:8080` or proxy `/api` to it; a relative `/api` URL otherwise
+targets the Vite server itself.
+
+Every failure is `code`, `message`, `correlationId`. Unknown username/wrong password:
+401 UNAUTHENTICATED, `bad username or password`. Missing/bad JWT: 401
+UNAUTHENTICATED, `valid token required`. Junior `/start`: 403 FORBIDDEN,
+`not allowed for your role`. Unexpected bugs return 500 INTERNAL with a generic
+message and no exception details. Only health/info Actuator endpoints are exposed;
+env, beans, heapdump, shutdown and metrics return 404.
+
+The page keeps the JWT in one JavaScript variable. It shows identity from `/api/me`,
+HTTP/status/error results and the 15-minute lifetime. It never displays/stores the
+token. Logout clears it and immediately calls `/api/me` to demonstrate 401.
+Switch users by logging out and signing in again.
+
+### Persistence and migration
+
+Flyway owns the schema; Hibernate uses `ddl-auto: validate`.
+V1 and V2 remain byte-for-byte unchanged. V3 adds the UUID primary key,
+preserves the old numeric ID as `legacy_id`, adds a UNIQUE business key, and
+adds an optimistic version. The existing status CHECK and foreign keys remain.
+Migration intentionally fails if existing rows share a user/course pair; inspect
+and resolve those business duplicates before applying V3. It never deletes them.
+Existing clients must switch from numeric enrollment IDs and old routes to the API above.
+
+### Downstream
+
+The required call is `POST <app.downstream.base-url>/enrollment-approvals` with
+`enrollmentId`, target `status` and authenticated `actor`. A successful 2xx approves
+the transition. It runs **before** changing the row, once, without retries.
+
+| Downstream result | Enrollment row | Caller result |
+| --- | --- | --- |
+| 2xx | New status | 200 |
+| Timeout, connection failure, 429 or 5xx | Unchanged | 503 DOWNSTREAM, `downstream unavailable` |
+| Other 4xx | Unchanged | 422 DOWNSTREAM_REJECTED, `downstream rejected the request` |
+
+Both connect/read timeouts use the bound Duration. Tests lock the required-call
+choice, including database state after failure, a real JDK HttpServer sleeping
+one second versus a 200ms client timeout (no Spring), and one fast 503 call.
+The external approval system must be available for a successful senior action.
+The database lock prevents simultaneous `/start` requests from approving twice.
+
+The highest-precedence correlation filter accepts a bounded safe incoming
+`X-Correlation-Id` or creates one, echoes it, and stores it in MDC. Error handlers
+and the outbound adapter reuse it. Completion logs include
+`correlationId=%X{correlationId:-}` and no request payload, credentials or tokens.
+
+### Docker and delivery
+
+The root Dockerfile copies the wrapper, build scripts and source, builds one
+executable jar, then runs a JRE as user `app`. Database tests run in CI before
+deployment; image packaging runs `:application:bootJar`, which does not execute
+database tests.
 
 ```powershell
-$env:TEST_DB_URL = 'jdbc:postgresql://127.0.0.1:5432/digital_university_test'
-$env:TEST_DB_USERNAME = 'postgres'
-$env:TEST_DB_PASSWORD = 'your-local-test-password'
-.\gradlew.bat test
+docker build -t digital-university .
+docker run --rm -p 8080:8080 -e SPRING_PROFILES_ACTIVE=dev `
+  -e CSS_JWT_SECRET -e CSS_DEV_STUDENT_PASSWORD -e CSS_DEV_TEACHER_PASSWORD `
+  -e FRONTEND_ORIGIN `
+  -e CSS_DB_USER -e CSS_DB_PASSWORD `
+  -e CSS_DB_URL=jdbc:postgresql://host.docker.internal:5432/digital_university `
+  -e APP_DOWNSTREAM_BASEURL=http://host.docker.internal:8090 digital-university
 ```
 
-The default test connection is the URL above with local `postgres` / `postgres`
-credentials. Always point `TEST_DB_URL` at a dedicated test database. The tests check
-application startup with Hibernate validation, migration history, a second migrate
-being a no-op, JDBC user/course persistence, round-trip persistence of both user types,
-JDBC enrollment persistence, and
-database rejection of unknown statuses and missing user/course references.
+Verify health is 200/UP and env is 404 on this local container before deploying.
+The `verify` CI job runs for every push/PR with Temurin 21 and PostgreSQL 16,
+executes `./gradlew --no-daemon clean build`, builds the image and checks container health/env.
+The dependent `deploy` job runs only for a green push to main and calls the
+GitHub secret `RENDER_DEPLOY_HOOK`; PRs stop at verification.
 
-## Creating users
+On Render use one Docker web service and one PostgreSQL database. Disable
+Render auto-deploy; the CI job is the only deployment trigger. Render sets PORT.
+Configure these names in the dashboard, with no values committed:
+`SPRING_PROFILES_ACTIVE=prod`, `CSS_DB_URL` (internal jdbc:postgresql URL, no
+password in URL), `CSS_DB_USER`, `CSS_DB_PASSWORD`, `CSS_JWT_SECRET`,
+`APP_DOWNSTREAM_BASEURL` and `FRONTEND_ORIGIN`. Production
+demo login also needs operator-provided
+`CSS_STUDENT_PASSWORD_HASH` and `CSS_TEACHER_PASSWORD_HASH` (BCrypt), which
+provision the in-memory demo roles. Registered accounts are stored in `users`.
 
-`POST /user` requires an explicit `userType` (`STUDENT` or `TEACHER`), a nonblank name,
-and a nonblank email. Missing required values or an unknown user type return HTTP 400.
-For example:
+Deployment has not been performed by this refactor. Public backend/frontend URL:
+not configured. Production database creation date: not supplied. Record both
+after provisioning, then verify public health 200/UP, env/heapdump 404 and both
+roles from the hosted page. After this check, freeze features until the defense:
+bug fixes, failing-test repairs, configuration boot fixes and documentation only.
 
-```json
-{
-  "name": "Dana",
-  "email": "dana@example.test",
-  "userType": "STUDENT"
-}
-```
+## Status table
 
-The role is stored in `users.user_type` and returned by both user read methods.
+| From | To | Allowed | Result / business reason |
+| --- | --- | --- | --- |
+| ENROLLED | STUDYING | Yes | Student begins learning; senior-locked API action. |
+| STUDYING | COMPLETED | Yes | Learning result is finalized. |
+| ENROLLED | COMPLETED | No | Registration cannot replace the required learning stage. |
+| COMPLETED | STUDYING | No | A completed attempt preserves its result; reopening would mix attempts. |
 
-## Enrollment JDBC repository
+The same four rows are covered with `@ParameterizedTest` / `@CsvSource`.
+The existing FAILED outcome remains an allowed terminal outcome from STUDYING;
+it has no additional REST endpoint.
 
-`EnrollmentRepository` uses `JdbcTemplate` with SQL parameters. `save()` inserts a
-new enrollment when its id is null, and updates an existing row when an id is present.
-Changing status therefore preserves the enrollment id and does not create another row.
-An update of a missing enrollment throws an exception.
+## Forbidden — why
 
-`findById()`, `findAll()`, `findAllByUserId()`, and `findAllByCourseId()` read the user,
-course, and status through a single joined query. Unknown status or user type text is
-rejected by the enum mappers. Status changes retain the service's transaction boundary
-and domain transition checks.
+The learning stage cannot be skipped and completed attempts cannot be reopened.
+Domain policy throws IllegalStateException instead of returning an ignorable boolean.
+No new product, additional backend, third role, account migration, or destructive
+rewrite of applied migrations is introduced.
+
+Work stays on a Git branch with reviewable commits. Link the real Jira story IDs
+in your PR title and add the lab checklist; no Jira ID or deployment result is invented.
