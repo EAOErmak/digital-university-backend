@@ -8,10 +8,12 @@ import java.time.Duration;
 @ConfigurationProperties("app.downstream")
 public record DownstreamProperties(URI baseUrl, Duration timeout) {
     public DownstreamProperties {
-        if (baseUrl == null
-                || !baseUrl.isAbsolute()
-                || !("http".equals(baseUrl.getScheme()) || "https".equals(baseUrl.getScheme())))
-            throw new IllegalArgumentException("downstream base URL is required");
+        if (baseUrl != null
+                && (!baseUrl.isAbsolute()
+                        || !("http".equals(baseUrl.getScheme())
+                                || "https".equals(baseUrl.getScheme()))))
+            throw new IllegalArgumentException(
+                    "downstream base URL must be an absolute HTTP(S) URL");
         if (timeout == null || timeout.isNegative() || timeout.isZero())
             throw new IllegalArgumentException("downstream timeout must be positive");
     }
