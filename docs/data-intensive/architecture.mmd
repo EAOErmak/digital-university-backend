@@ -1,0 +1,37 @@
+flowchart TB
+  API["Existing HTTP client / instructor"] --> A["Academic :8080<br/>Users, courses, locked enrollment lifecycle<br/>Business producer"]
+  A --> AD[("Academic PostgreSQL<br/>Business state + outbox")]
+  L["Learning :18081<br/>Plan identity and lifecycle<br/>Consumer + business producer"] --> LD[("Learning PostgreSQL<br/>Plans + inbox + outbox")]
+  C["Certificate :8082<br/>Local source-derived identity and completion check<br/>Two independent consumer groups"] --> CD[("Certificate PostgreSQL<br/>Registry + certificates + inbox")]
+  N["Notification :8083<br/>Informational in-app notices<br/>Consumer"] --> ND[("Notification PostgreSQL<br/>Notices + inbox")]
+  subgraph K["Apache Kafka 4.1.2: one broker; one partition/replica per business topic"]
+    E["university.enrollment.v1<br/>EnrollmentCreated / EnrollmentStatusChanged"]
+    F["university.learning.v1<br/>LearningCompleted"]
+    DLT["university.enrollment.v1.DLT / university.learning.v1.DLT<br/>Exception and original-group headers; operator recovery"]
+  end
+  AD -->|"outbox relay; key=enrollmentId"| E
+  E -->|"learning-service-v1"| L
+  LD -->|"outbox relay; key=enrollmentId"| F
+  E -->|"certificate-enrollment-registry-v1"| C
+  F -->|"certificate-service-v1"| C
+  E -->|"notification-service-v1"| N
+  F -->|"same notification group, second topic"| N
+  E -. "permanent / exhausted error" .-> DLT
+  F -. "permanent / exhausted error" .-> DLT
+  subgraph R["OPTIONAL labs profile: physical replication, no automatic failover"]
+    AS[("Academic standby<br/>Read-only asynchronous PostgreSQL copy")]
+  end
+  AD -. "physical WAL streaming; pg_basebackup bootstrap" .-> AS
+  subgraph P["OPTIONAL labs profile: derived snapshot partition demonstrator; not core sharding"]
+    CSV["Operator COPY export<br/>Enrollment IDs / user IDs / course IDs / status"]
+    CLI["Java data-lab CLI<br/>SHA-256 prefix32 modulo 2<br/>Addressed lookup / scatter-gather"]
+    S0[("PostgreSQL node 0<br/>Local PK and course/status index")]
+    S1[("PostgreSQL node 1<br/>Local PK and course/status index")]
+    CSV --> CLI
+    CLI -->|"route=0"| S0
+    CLI -->|"route=1"| S1
+    S0 -->|"local aggregate"| CLI
+    S1 -->|"local aggregate"| CLI
+  end
+  AD -. "read-only operator export, not a service dependency" .-> CSV
+  KP["Isolated Kafka lab topic: di.partition.*<br/>Two partitions / two same-group CLI consumers<br/>Assignments, key order and rebalance"] -. "same broker, separate teaching topic" .-> K

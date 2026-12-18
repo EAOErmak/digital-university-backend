@@ -27,12 +27,12 @@ class EnrollmentServiceTest {
     private final EnrollmentRepository repository = mock(EnrollmentRepository.class);
     private final EnrollmentService service = new EnrollmentService(
             repository, mock(UserRepository.class), mock(CourseRepository.class),
-            new EnrollmentConfiguration().enrollmentRule());
+            new EnrollmentConfiguration().enrollmentRule(), mock(kz.digitaluniversity.eda.Outbox.class));
 
     @Test
     void savesAnAllowedStatusThroughTheMockedOutboundRepository() {
         Enrollment enrollment = enrollment();
-        when(repository.findById(3L)).thenReturn(Optional.of(enrollment));
+        when(repository.findForUpdate(3L)).thenReturn(Optional.of(enrollment));
         when(repository.save(enrollment)).thenReturn(enrollment);
 
         assertSame(enrollment, service.changeStatus(3L, EnrollmentStatus.STUDYING));
@@ -43,7 +43,7 @@ class EnrollmentServiceTest {
     @Test
     void forbiddenTransitionDoesNotModifyOrSaveTheEnrollment() {
         Enrollment enrollment = enrollment();
-        when(repository.findById(3L)).thenReturn(Optional.of(enrollment));
+        when(repository.findForUpdate(3L)).thenReturn(Optional.of(enrollment));
 
         assertThrows(IllegalStateException.class,
                 () -> service.changeStatus(3L, EnrollmentStatus.COMPLETED));

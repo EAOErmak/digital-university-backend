@@ -19,13 +19,13 @@ public class EnrollmentController {
 
     private final EnrollmentService enrollmentService;
 
-    @PreAuthorize("hasRole('TEACHER')")
+    @PreAuthorize("hasRole('TEACHER') or #request.user_id.toString() == authentication.name")
     @PostMapping
     public Enrollment createEnrollment(@RequestBody CreateEnrollmentRequestDto request){
         return enrollmentService.createEnrollment(request.getUser_id(), request.getCourse_id());
     }
 
-    @PreAuthorize("hasRole('TEACHER')")
+    @PreAuthorize("hasRole('TEACHER') or #user_id.toString() == authentication.name")
     @GetMapping("/user/{userId}")
     public List<Enrollment> getEnrollmentsByUserId(@PathVariable("userId") Long user_id){
         return enrollmentService.getEnrollmentsByUser(user_id);

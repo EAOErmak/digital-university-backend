@@ -1,0 +1,5 @@
+CREATE TABLE certificates (
+ certificate_id VARCHAR(36) PRIMARY KEY, enrollment_id BIGINT NOT NULL UNIQUE,
+ user_id BIGINT NOT NULL, course_id BIGINT NOT NULL,
+ issued_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

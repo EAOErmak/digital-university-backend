@@ -1,0 +1,216 @@
+name: digital-university-data-intensive
+services:
+  kafka:
+    image: apache/kafka:4.1.2
+    hostname: kafka
+    ports: ["127.0.0.1:${KAFKA_PORT:-9092}:9092"]
+    environment:
+      CLUSTER_ID: K0n2Gd1gS7iWZ6pV5jM8UA
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:29092,EXTERNAL://:9092,CONTROLLER://:29093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:${KAFKA_PORT:-9092}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes: ["kafka-data:/var/lib/kafka/data"]
+    networks: [bus]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:29092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+
+  academic-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: academic
+      POSTGRES_USER: academic
+      POSTGRES_PASSWORD: academic_demo
+    volumes: ["academic-data:/var/lib/postgresql/data"]
+    networks: [academic-private]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U academic -d academic"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  academic-service:
+    build:
+      context: .
+      args:
+        JAR_FILE: build/libs/digital-university-0.0.1-SNAPSHOT.jar
+    ports: ["127.0.0.1:${ACADEMIC_PORT:-8080}:8080"]
+    environment:
+      SERVER_PORT: 8080
+      DB_URL: jdbc:postgresql://academic-db:5432/academic
+      DB_USERNAME: academic
+      DB_PASSWORD: academic_demo
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      JWT_SECRET: ${JWT_SECRET:-local-defense-only-secret-change-before-deploy-123456789}
+    depends_on:
+      academic-db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks: [bus, academic-private]
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "4", "http://localhost:8080/actuator/health/readiness"]
+      interval: 5s
+      timeout: 5s
+      start_period: 90s
+      retries: 12
+
+  learning-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: learning
+      POSTGRES_USER: learning
+      POSTGRES_PASSWORD: learning_demo
+    volumes: ["learning-data:/var/lib/postgresql/data"]
+    networks: [learning-private]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U learning -d learning"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  learning-service:
+    build:
+      context: .
+      args:
+        JAR_FILE: learning-service/build/libs/learning-service.jar
+    ports: ["127.0.0.1:${LEARNING_PORT:-18081}:8080"]
+    environment:
+      SERVER_PORT: 8080
+      DB_URL: jdbc:postgresql://learning-db:5432/learning
+      DB_USERNAME: learning
+      DB_PASSWORD: learning_demo
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    depends_on:
+      learning-db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks: [bus, learning-private]
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "4", "http://localhost:8080/actuator/health/readiness"]
+      interval: 5s
+      timeout: 5s
+      start_period: 90s
+      retries: 12
+
+  certificate-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: certificate
+      POSTGRES_USER: certificate
+      POSTGRES_PASSWORD: certificate_demo
+    volumes: ["certificate-data:/var/lib/postgresql/data"]
+    networks: [certificate-private]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U certificate -d certificate"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  certificate-service:
+    build:
+      context: .
+      args:
+        JAR_FILE: certificate-service/build/libs/certificate-service.jar
+    ports: ["127.0.0.1:${CERTIFICATE_PORT:-8082}:8080"]
+    environment:
+      SERVER_PORT: 8080
+      DB_URL: jdbc:postgresql://certificate-db:5432/certificate
+      DB_USERNAME: certificate
+      DB_PASSWORD: certificate_demo
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    depends_on:
+      certificate-db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks: [bus, certificate-private]
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "4", "http://localhost:8080/actuator/health/readiness"]
+      interval: 5s
+      timeout: 5s
+      start_period: 90s
+      retries: 12
+
+  notification-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: notification
+      POSTGRES_USER: notification
+      POSTGRES_PASSWORD: notification_demo
+    volumes: ["notification-data:/var/lib/postgresql/data"]
+    networks: [notification-private]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notification -d notification"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  notification-service:
+    build:
+      context: .
+      args:
+        JAR_FILE: notification-service/build/libs/notification-service.jar
+    ports: ["127.0.0.1:${NOTIFICATION_PORT:-8083}:8080"]
+    environment:
+      SERVER_PORT: 8080
+      DB_URL: jdbc:postgresql://notification-db:5432/notification
+      DB_USERNAME: notification
+      DB_PASSWORD: notification_demo
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    depends_on:
+      notification-db:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    networks: [bus, notification-private]
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--max-time", "4", "http://localhost:8080/actuator/health/readiness"]
+      interval: 5s
+      timeout: 5s
+      start_period: 90s
+      retries: 12
+
+  test-db:
+    image: postgres:17-alpine
+    profiles: [test]
+    environment:
+      POSTGRES_DB: digital_university_test
+      POSTGRES_USER: test_user
+      POSTGRES_PASSWORD: test_demo
+    ports: ["127.0.0.1:5549:5432"]
+    networks: [test-private]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U test_user -d digital_university_test"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+networks:
+  test-private:
+  bus:
+  academic-private:
+    internal: true
+  learning-private:
+    internal: true
+  certificate-private:
+    internal: true
+  notification-private:
+    internal: true
+
+volumes:
+  kafka-data:
+  academic-data:
+  learning-data:
+  certificate-data:
+  notification-data:

@@ -1,1 +1,3 @@
 rootProject.name = 'digital-university'
+include 'eda-common', 'learning-service', 'certificate-service', 'notification-service'
+include 'data-lab'

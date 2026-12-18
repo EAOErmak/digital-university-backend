@@ -38,3 +38,31 @@ out/
 
 # Local environment variables
 .env
+# Operator-generated snapshots and build artifacts, not source inputs.
+labs/data/*.csv
+__pycache__/
+*.pyc
+
+# Local settings, credentials and generated reports
+.env.*
+*.local.yaml
+compose.override.yaml
+compose.override.yml
+Dockerfile.local
+*.log
+*.tmp
+*.dump
+*.bak
+*.zip
+*.pem
+*.key
+*.p12
+*.jks
+.DS_Store
+Thumbs.db
+.codex/
+.venv/
+/work/
+/docs/verification/
+/docs/validation/
+/docs/data-intensive/evidence/

@@ -22,7 +22,7 @@ public class UserController {
         return userService.createUser(request.getName(), request.getEmail(), request.getUserType());
     }
 
-    @PreAuthorize("hasRole('TEACHER')")
+    @PreAuthorize("hasRole('TEACHER') or #id.toString() == authentication.name")
     @GetMapping("/{id}")
     public User getUser(@PathVariable Long id) {
         return userService.getUserById(id);

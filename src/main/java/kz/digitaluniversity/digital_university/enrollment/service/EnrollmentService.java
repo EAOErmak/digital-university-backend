@@ -13,6 +13,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import kz.digitaluniversity.eda.Outbox;
+import kz.digitaluniversity.eda.UniversityEvent;
 
 @RequiredArgsConstructor
 @Service
@@ -21,7 +23,9 @@ public class EnrollmentService {
     private final UserRepository userRepository;
     private final CourseRepository courseRepository;
     private final EnrollmentRule rules;
+    private final Outbox outbox;
 
+    @Transactional
     public Enrollment createEnrollment(Long user_id, Long course_id){
         User user = userRepository.findById(user_id)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
@@ -33,7 +37,9 @@ public class EnrollmentService {
                 .course(course)
                 .build();
 
-        return enrollmentRepository.save(enrollment);
+        Enrollment saved = enrollmentRepository.save(enrollment);
+        publish("EnrollmentCreated", saved);
+        return saved;
     }
     public List<Enrollment> getEnrollmentsByUser(Long user_id){
         User user = userRepository.findById(user_id)
@@ -53,7 +59,7 @@ public class EnrollmentService {
             Long enrollmentId,
             EnrollmentStatus targetStatus
     ) {
-        Enrollment enrollment = enrollmentRepository.findById(enrollmentId)
+        Enrollment enrollment = enrollmentRepository.findForUpdate(enrollmentId)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Enrollment not found: " + enrollmentId
                 ));
@@ -75,6 +81,14 @@ public class EnrollmentService {
 
         enrollment.setStatus(targetStatus);
 
-        return enrollmentRepository.save(enrollment);
+        Enrollment saved = enrollmentRepository.save(enrollment);
+        publish("EnrollmentStatusChanged", saved);
+        return saved;
+    }
+
+    private void publish(String type, Enrollment enrollment) {
+        outbox.append(UniversityEvent.ENROLLMENTS, UniversityEvent.create(type,
+                enrollment.getId(), enrollment.getUser().getId(), enrollment.getCourse().getId(),
+                enrollment.getStatus().name()));
     }
 }

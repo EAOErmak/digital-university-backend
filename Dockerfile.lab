@@ -1,0 +1,8 @@
+FROM eclipse-temurin:21-jdk-jammy AS build
+WORKDIR /workspace
+COPY . .
+RUN --mount=type=cache,target=/root/.gradle chmod +x gradlew && ./gradlew :data-lab:installDist --no-daemon
+FROM eclipse-temurin:21-jre-jammy
+COPY --from=build /workspace/data-lab/build/install/data-lab /opt/data-lab
+USER 10001
+ENTRYPOINT ["/opt/data-lab/bin/data-lab"]

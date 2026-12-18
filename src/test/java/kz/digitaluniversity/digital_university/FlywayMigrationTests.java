@@ -42,7 +42,10 @@ class FlywayMigrationTests {
 
     @Test
     void initialMigrationIsRecordedAndDoesNotRunAgain() {
-        assertEquals("2", flyway.info().current().getVersion().toString());
+        assertEquals("4", flyway.info().current().getVersion().toString());
+        assertEquals(2, jdbc.queryForObject(
+                "SELECT count(*) FROM pg_indexes WHERE tablename='enrollments' AND indexname IN ('enrollments_user_history','enrollments_course_history')",
+                Integer.class));
         assertEquals(1, jdbc.queryForObject(
                 "SELECT count(*) FROM flyway_schema_history WHERE version = '1' AND success",
                 Integer.class));

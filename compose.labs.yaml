@@ -1,0 +1,71 @@
+# OPTIONAL teaching profile. Business services retain ownership and their primary DBs.
+services:
+  academic-db:
+    command: [postgres, -c, wal_level=replica, -c, max_wal_senders=5, -c, wal_keep_size=256MB]
+    environment:
+      REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:-replication_demo}
+    volumes:
+      - ./labs/replication:/labs:ro
+  academic-standby:
+    image: postgres:17-alpine
+    profiles: [labs]
+    user: postgres
+    entrypoint: [sh, /labs/standby.sh]
+    environment:
+      PGDATA: /var/lib/postgresql/data
+      REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:-replication_demo}
+    volumes:
+      - academic-standby-data:/var/lib/postgresql/data
+      - ./labs/replication:/labs:ro
+    networks: [academic-private]
+    depends_on:
+      academic-db: {condition: service_healthy}
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U academic -d academic && test -f $$PGDATA/standby.signal"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  shard-0-db:
+    image: postgres:17-alpine
+    profiles: [labs]
+    environment:
+      POSTGRES_DB: partition_lab
+      POSTGRES_USER: lab
+      POSTGRES_PASSWORD: ${SHARD_PASSWORD:-partition_demo}
+    volumes: [shard-0-data:/var/lib/postgresql/data]
+    networks: [partition-private]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U lab -d partition_lab]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  shard-1-db:
+    image: postgres:17-alpine
+    profiles: [labs]
+    environment:
+      POSTGRES_DB: partition_lab
+      POSTGRES_USER: lab
+      POSTGRES_PASSWORD: ${SHARD_PASSWORD:-partition_demo}
+    volumes: [shard-1-data:/var/lib/postgresql/data]
+    networks: [partition-private]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U lab -d partition_lab]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  data-lab:
+    profiles: [labs]
+    build: {context: ., dockerfile: Dockerfile.lab}
+    environment:
+      SHARD_PASSWORD: ${SHARD_PASSWORD:-partition_demo}
+    volumes: [./labs/data:/data:ro]
+    networks: [partition-private]
+    depends_on:
+      shard-0-db: {condition: service_healthy}
+      shard-1-db: {condition: service_healthy}
+networks:
+  partition-private: {internal: true}
+volumes:
+  academic-standby-data:
+  shard-0-data:
+  shard-1-data:
